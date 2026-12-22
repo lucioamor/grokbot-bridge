@@ -36,6 +36,13 @@ $resp = Invoke-WebRequest -Method Post -Uri $url `
   -ContentType 'application/json; charset=utf-8' `
   -Body $bytes -SkipHttpErrorCheck
 
+# Local log of sent operations, so /grok-inbox can find pending replies in a later session.
+$log = Join-Path $HOME '.claude/grokbot/ops.jsonl'
+New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+$summary = if ($Command.Length -gt 80) { $Command.Substring(0, 80) } else { $Command }
+[IO.File]::AppendAllText($log, ([ordered]@{ id = $id; sentAt = $now.ToString('o'); http = [int]$resp.StatusCode; summary = $summary } | ConvertTo-Json -Compress) + "`n")
+
 "ID $id"
 "HTTP $([int]$resp.StatusCode)"
 $resp.Content
+if ([int]$resp.StatusCode -ge 300) { exit 1 }

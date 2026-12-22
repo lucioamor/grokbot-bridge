@@ -5,6 +5,7 @@
 #   GROKBOT_WEBHOOK_KEY  crsr_...
 # Usage: send.sh "<command text>" [file-name-or-link ...]
 set -euo pipefail
+export PYTHONUTF8=1
 
 : "${GROKBOT_WEBHOOK_URL:?set GROKBOT_WEBHOOK_URL}"
 : "${GROKBOT_WEBHOOK_KEY:?set GROKBOT_WEBHOOK_KEY}"
@@ -26,7 +27,18 @@ PY
 )
 echo "ID $id"
 
-curl -sS -w '\nHTTP %{http_code}\n' -X POST "$GROKBOT_WEBHOOK_URL" \
+resp=$(printf '%s' "$payload" | curl -sS -w '\nHTTP %{http_code}' -X POST "$GROKBOT_WEBHOOK_URL" \
   -H "Authorization: Bearer $GROKBOT_WEBHOOK_KEY" \
   -H 'Content-Type: application/json; charset=utf-8' \
-  --data-binary "$payload"
+  --data-binary @-)
+printf '%s\n' "$resp"
+http=${resp##*HTTP }
+
+# Local log of sent operations, so /grok-inbox can find pending replies in a later session.
+mkdir -p "$HOME/.claude/grokbot"
+python3 - "$id" "$http" "$command_text" >> "$HOME/.claude/grokbot/ops.jsonl" <<'PY'
+import json, sys, datetime
+print(json.dumps({"id": sys.argv[1], "sentAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "http": int(sys.argv[2]), "summary": sys.argv[3][:80]}))
+PY
+[ "$http" -lt 300 ]
