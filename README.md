@@ -1,142 +1,116 @@
-# grokbot-bridge
+# Grok Bot Bridge
 
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-black.svg)](./LICENSE)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://docs.claude.com/en/docs/claude-code/plugins)
-[![Cursor Automations](https://img.shields.io/badge/Cursor-Automations-000000.svg)](https://cursor.com/docs/cloud-agent/automations)
+Delegate work to a Cursor Automation from **Claude Code** or **Codex**. Pick up the answer in either client, even in a different project.
 
-Talk to a **Cursor Automation** from **Claude Code**. One slash command fires the automation's
-webhook; the reply comes back through a channel you control (Google Drive outbox or Slack).
+[Setup](#setup) · [How replies work](#how-replies-work) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
 
+> **Claude Code**  “Send the attached brief to Grok Bot and ask for open questions.”
+>
+> **Codex**  “Check what Grok replied to my last Claude request.”
+
+The first request starts a run. The second reads Google Drive on demand. Neither client runs a background listener. Reading an incoming task never authorizes execution.
+
+```mermaid
+flowchart TD
+  C[Claude Code] -->|Explicit request| B[Bridge]
+  X[Codex] -->|Explicit request| B
+  B -->|HTTPS POST| A[Cursor Automation]
+  B -->|ID and status| L[Shared local history]
+  A --> H[Grok Bot chat]
+  A --> D[Google Drive outbox]
+  D -->|Read on request| C
+  D -->|Read on request| X
 ```
-Claude Code ──/grok "..."──▶ POST webhook ──▶ Cursor Automation (cloud agent)
-     ▲                                              │
-     └──── reads reply ◀── Drive outbox / Slack ◀───┘
-```
-
-## Why not just MCP?
-
-Cursor Automations expose a webhook **trigger**, not an MCP server. The webhook is
-fire-and-forget: the POST starts a run, and the docs do not describe a reply to the caller.
-This plugin wraps that trigger and standardizes the return path so the loop closes.
-
-| Option | Direction | Notes |
-|---|---|---|
-| **Webhook + return channel (this plugin)** | two-way | Targets your existing automation |
-| Cloud Agents API (`/v1/agents`) | two-way | Launches its own agents, not the automation |
-| Automation "Send to Slack" | out only | Used here as an optional return channel |
-
-## Requirements
-
-- Claude Code with plugin support.
-- A [Cursor Automation](https://cursor.com/automations) with a **webhook** trigger.
-- Send: PowerShell 7+ (`pwsh`), or bash with `curl` and `python3`.
-- Receive: a Google Drive connector in Claude Code, and Drive access for the automation.
 
 ## Setup
 
-### 1. Get the webhook URL and key
+Use Python 3.9+ with the standard library, a webhook-enabled [Cursor Automation](https://cursor.com/automations), and a Google Drive connector in each client that will read replies. Give the automation access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
 
-1. Open the automation, add a **Webhook** trigger and save it.
-2. Copy the webhook URL (`https://api2.cursor.sh/automations/webhook/<automation-id>`).
-3. Click **Generate auth header** to create the webhook API key. The key is the value after
-   `Bearer`.
+### Install from the repository root
 
-The `<automation-id>` in the URL is **not** the key. A request without the right key gets `401`.
+On Windows with both CLIs installed, run `./scripts/install.ps1` from PowerShell. It registers the local checkout for the current user, verifies both plugin versions and never calls the webhook. Keep the checkout in place. Open new sessions after installation.
 
-### 2. Set environment variables
+Alternatively install either client individually from a trusted checkout.
 
-Never commit these, and never paste the key into a chat.
-
-```powershell
-# Windows (PowerShell 7+)
-[Environment]::SetEnvironmentVariable('GROKBOT_WEBHOOK_URL','https://api2.cursor.sh/automations/webhook/<automation-id>','User')
-[Environment]::SetEnvironmentVariable('GROKBOT_WEBHOOK_KEY',(Read-Host 'Webhook key' -MaskInput),'User')
-```
+**Codex**
 
 ```sh
-# macOS / Linux: add to your shell profile (keep that file private)
-export GROKBOT_WEBHOOK_URL='https://api2.cursor.sh/automations/webhook/<automation-id>'
-read -rs GROKBOT_WEBHOOK_KEY && export GROKBOT_WEBHOOK_KEY
+codex plugin marketplace add .
+codex plugin add grokbot-bridge@grokbot-bridge
 ```
 
-Restart Claude Code (or the desktop app) so it sees the new variables.
+**Claude Code**
 
-### 3. Install the plugin
-
-```
-/plugin marketplace add lucioamor/grokbot-bridge
-/plugin install grokbot-bridge@grokbot-bridge
+```sh
+claude plugin marketplace add .
+claude plugin install grokbot-bridge@grokbot-bridge --scope user
 ```
 
-Start a new session afterwards.
+### Credentials
 
-### 4. Teach the automation to reply
+Reuse existing values when upgrading. For new installations, get the URL and bearer token from your automation. Supply only the token after Bearer. Never paste credentials into a chat. For a temporary session, start your client from the same terminal after setting the variables.
 
-Paste [docs/automation-instruction.md](./docs/automation-instruction.md) into the automation.
-Without it, replies only show up in the automation chat and `/grok-inbox` finds nothing.
+PowerShell 7
 
-### 5. Test
-
-```
-/grok reply "ok"
+```powershell
+$env:GROKBOT_WEBHOOK_URL = Read-Host 'Webhook URL'
+$env:GROKBOT_WEBHOOK_KEY = Read-Host 'Webhook key' -MaskInput
 ```
 
-Expect `HTTP 200`. Wait for the run to finish, then:
+Bash
 
-```
-/grok-inbox
-```
-
-## Use
-
-```
-/grok summarize 2026-10-20_minutes.docx and list open decisions
-/grok-inbox
+```bash
+read -r -p 'Webhook URL: ' GROKBOT_WEBHOOK_URL
+read -rs -p 'Webhook key: ' GROKBOT_WEBHOOK_KEY
+export GROKBOT_WEBHOOK_URL GROKBOT_WEBHOOK_KEY
 ```
 
-Or ask in plain language ("send this to Grok Bot"): the `grokbot` skill triggers. Claude sends
-only when you ask. Nothing is polled in the background.
+Windows user-level variables are also detected when both process variables are absent. For WSL, configure its own environment. For shared history across runtimes set GROKBOT_HOME to the absolute path of the same directory in each runtime.
 
-Payload sent:
+### Verify without sending
 
-```json
-{ "id": "2026-10-21T143005Z-a3f9", "command": "...", "files": ["..."], "source": "claude-code", "sentAt": "2026-10-21T14:30:05Z" }
+```sh
+python -I -X utf8 scripts/bridge.py doctor
+python -I -X utf8 scripts/bridge.py send --source codex --dry-run -- "preview"
+python -B -m unittest discover -s tests -v
 ```
 
-Replies land in the Drive folder `!Grok Bot/outbox` as `<id>_r01-progress.md`,
-`<id>_r02-question.md`, ... and the operation is closed when `<id>_rNN-final.md` exists. Work the
-automation sends to you arrives as `to-claude_<date>_<slug>.md`. The folder names are set in
-`skills/grokbot/SKILL.md` and `docs/automation-instruction.md`; change both to use others.
+Use python3 where appropriate. Doctor checks local configuration only. Dry runs require no credentials. Tests mock the network.
+
+## How replies work
+
+Ask in English or Portuguese in either client, e.g. “O que o Grok respondeu?” Claude Code also provides the plugin commands `/grokbot-bridge:grok` and `/grokbot-bridge:grok-inbox`. The installed instructions resolve scripts relative to the plugin, independent of your project.
+
+| Event | Where it appears |
+| --- | --- |
+| Accepted request | HTTP 2xx and an operation ID. Execution is still pending. |
+| Reply | Grok Bot chat with [IDE] and, when configured, !Grok Bot/outbox |
+| Update or question | `<id>_r01-progress.md` or `<id>_r02-question.md` |
+| Completion | `<id>_r03-final.md` |
+| New work | `to-codex_<date>_<slug>.md` or `to-claude_<date>_<slug>.md` |
+
+Both clients read replies by ID. New tasks route by recipient. The assistant reads the Drive contents through the connector. The offline helper only indexes filenames and local history. With a synced outbox you can inspect it directly.
+
+```sh
+python -I -X utf8 scripts/bridge.py inbox --source codex --directory "/path/to/!Grok Bot/outbox"
+```
+
+## Upgrading from 0.2
+
+- Both wrappers now use Python. Existing invocations default to claude-code. Pass `-Source codex` in PowerShell or `--source codex` before the command in Bash. Use links from drive.google.com or docs.google.com for attachments in !Grok Bot/uploads.
+- The payload keeps id, command, files, source and sentAt. New IDs have a longer random suffix. Existing four-digit suffixes still match.
+- Both clients use `~/.claude/grokbot/ops.jsonl`. Older summaries are ignored. New records omit command text. No migration required.
+- Update the automation instructions to support incoming Codex tasks. Existing ID-based replies remain readable.
 
 ## Troubleshooting
 
-| Symptom | Cause |
-|---|---|
-| `Set GROKBOT_WEBHOOK_URL and ...` | Variables not visible; restart the app |
-| `HTTP 401` | Wrong or missing key (the automation ID is not the key) |
-| `HTTP 400` | Key cannot start this automation |
-| `HTTP 403` | Team IP allow-list blocks your address |
-| `/grok-inbox` finds nothing | Run not finished, instruction not pasted, or no Drive access |
-
-## What's inside
-
-```
-.claude-plugin/   plugin.json, marketplace.json
-commands/         /grok (send), /grok-inbox (receive)
-skills/grokbot/   skill: send + receive protocol
-scripts/          send.ps1 (pwsh 7+), send.sh (bash + curl + python3)
-```
-
-## Security
-
-Secrets live only in env vars. See [SECURITY.md](./SECURITY.md). Anyone with the key can run your
-automation, so keep its instructions conservative.
-
-## Roadmap
-
-- [ ] Automatic notification of new replies
-- [ ] Signed payloads once Cursor documents webhook verification for automations
-- [ ] Optional Cloud Agents API mode for streaming results
+| Symptom | Action |
+| --- | --- |
+| HTTP 401 | Verify the URL and matching token privately. |
+| Timeout | Look for the ID in chat or Drive before considering another send. |
+| No replies | Check Drive account, folder access, automation instructions and chat. |
+| Conflict | Inspect duplicate sequence numbers or updates after a final. |
+| Sandbox denies access | Check permissions for the history directory, network and Drive connection. |
 
 ## Authorship and maintenance
 

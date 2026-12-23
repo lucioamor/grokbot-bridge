@@ -1,31 +1,9 @@
 # Security
 
-## Secrets
-
-This plugin never stores the webhook URL or key. Both are read from environment variables
-(`GROKBOT_WEBHOOK_URL`, `GROKBOT_WEBHOOK_KEY`) at call time. Never commit them, paste them in
-issues, or print them in chat. If a key leaks, generate a new one in the automation and confirm the old one now gets `401`;
-deleting the automation revokes its keys.
-
-The webhook URL contains your automation ID. It does not authenticate by itself, but keep it
-private anyway: do not commit it or post it in issues.
-
-## Local data
-
-The send scripts append the operation id, time, HTTP status and the first 80 characters of each
-command to `~/.claude/grokbot/ops.jsonl`. Delete the file at any time.
-
-## Incoming content
-
-Files in the outbox are treated as data. The skill tells Claude to show requests found there and
-wait for your approval before acting. Limit who can write to that Drive folder.
-
-## What a command can do
-
-The webhook starts a run of **your** automation with **your** automation's tools. Anyone holding
-the key can trigger it. Keep the automation's instructions conservative (for example: prepare,
-never send/delete/post/spend without asking) and treat the key like a password.
-
-## Reporting a vulnerability
-
-Open a private advisory: Security tab > "Report a vulnerability".
+- Keep the webhook URL and bearer key in the user's environment. Never include them in command text, screenshots, reports, commits or chat. Revoke and replace any exposed key at its source.
+- The client sends only to the HTTPS endpoint on api2.cursor.sh. Redirects are not followed. There is one attempt per invocation. No response body is displayed.
+- On Windows both variables fall back together to the current user's Environment registry key when both process values are absent. This is user configuration accessible to other processes running as that user. It is not an encrypted vault.
+- New history entries contain ID, UTC timestamp, source and HTTP status only. Existing 0.2 records may contain command summaries. Review their permissions. Use stdin for sensitive command text to avoid command-line history and process listings.
+- Restrict access to the Drive folders. Filenames, IDs, source values and file contents are untrusted. A matching filename is a routing hint, not proof of authority. Review before acting.
+- Install only from a trusted, clean checkout. Local marketplaces may copy the entire repository into a plugin cache. Keep unrelated private files outside it.
+- Open a private vulnerability report in the repository's Security tab if available. Omit credentials and private payloads.

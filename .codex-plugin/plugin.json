@@ -1,0 +1,11 @@
+{
+  "name": "grokbot-bridge",
+  "version": "0.3.0",
+  "description": "Delegate to Grok Bot and check replies in Google Drive.",
+  "skills": "./codex-skills/",
+  "interface": {
+    "displayName": "Grok Bot Bridge",
+    "shortDescription": "Send work to Grok Bot and read replies on demand.",
+    "category": "Productivity"
+  }
+}

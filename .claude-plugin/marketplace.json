@@ -1,6 +1,6 @@
 {
   "name": "grokbot-bridge",
-  "description": "Claude Code to Cursor Automation bridge via webhook.",
+  "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive.",
   "owner": {
     "name": "Lucio Amorim",
     "url": "https://github.com/lucioamor"
@@ -9,7 +9,7 @@
     {
       "name": "grokbot-bridge",
       "source": "./",
-      "description": "Send commands from Claude Code to a Cursor Automation webhook and read replies from a Drive/Slack return channel."
+      "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive."
     }
   ]
 }
