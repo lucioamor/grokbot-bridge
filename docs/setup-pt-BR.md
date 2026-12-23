@@ -1,4 +1,91 @@
-# Como instalar e usar o Grok Bot Bridge por conversa
+# Grok Bot Bridge conversation guide
+
+[English](#english) · [Português](#português)
+
+## English
+
+Start in Codex or Claude Code, in any project. You can ask the agent to install the bridge before the plugin is available. You’ll need a Grok Bot running as a [Cursor Automation](https://cursor.com/automations) with a webhook and private Google Drive access.
+
+### 1. Ask your agent to install the bridge
+
+```text
+Set up https://github.com/lucioamor/grokbot-bridge for my user account
+in Codex and Claude Code, wherever those clients are installed.
+
+Read README.md and SECURITY.md. Verify any existing checkout and its
+origin. If needed, clone into a permanent directory outside this project.
+Preserve local changes. Check Python 3.11+, the CLIs and marketplaces.
+Check installed versions before updating anything.
+
+On Windows with both clients, use PowerShell 7 and scripts/install.ps1.
+Otherwise follow the individual instructions in the README.
+
+Check webhook configuration privately. Never display credentials or ask
+me to put them in chat. Verify the intended Drive account and folders.
+Walk me through any missing steps, then resume validation.
+
+Run offline tests and dry runs. Verify both plugin versions, activation
+and skill discovery outside the checkout. Report what you could verify.
+Do not call the webhook, upload files or change sharing during setup.
+```
+
+### 2. Connect your accounts once
+
+| Where | What to do |
+| --- | --- |
+| Google Drive | Create or reuse a private `!Grok Bot` folder with two direct subfolders, `uploads` and `outbox`. |
+| Cursor Automation | Enable the webhook, give the bot access to read uploads and write replies, merge the [instruction block](automation-instruction.md) into the existing rules and save. |
+| Credentials | Set `GROKBOT_WEBHOOK_URL` and `GROKBOT_WEBHOOK_KEY` privately using the [masked prompts](../README.md#credentials). Enter the token without the Bearer prefix. |
+| Both clients | Connect the correct Drive account or ask your agent to configure [local sync](../README.md#how-replies-work) for reading. Attachments require a connector that can upload and return a private link. |
+
+Windows user variables persist across sessions. The terminal examples in the README apply only to that session and processes started from it. Keep the checkout in place.
+
+### 3. Check the setup without sending anything
+
+Start a new session in a different folder and ask each client the same question.
+
+> Is Grok Bot Bridge enabled? Check Drive for replies and tasks for me. Do not send anything or execute tasks.
+
+An empty inbox is normal on first use. If access fails, ask which account, folder or permission is missing. Offline checks cannot confirm webhook delivery.
+
+### 4. Try one live handoff
+
+The first message authorizes a real request and may consume automation quota.
+
+> **In Claude Code** — Send Grok Bot one test without attachments. Ask it to reply PONG in chat and save the final reply in the outbox using the request ID.
+
+> **In Codex** — Check Grok’s reply to my Claude Code test. Show the answer and which client sent the request. Do not resend.
+
+HTTP 200 means the webhook accepted the request. Look for a final reply in Drive. If it takes time, check the bot chat and Drive sync before considering another send. Switch clients to test the reverse direction with a separately authorized request.
+
+### 5. Continue the conversation
+
+| Ask | Expected behavior |
+| --- | --- |
+| “Ask Grok for the top three risks in this strategy.” | Identify the strategy and send only the necessary context. Clarify ambiguous versions first. |
+| “Send this file to Grok for review.” | Identify the file, upload privately and use its Drive link. Stop if the upload fails. |
+| “Has Grok replied?” | Distinguish progress, questions and final answers. |
+| “List pending Grok requests.” | Check both sources. Report failures and uncertain deliveries separately. |
+| “Find the Grok research I requested in Claude Code and summarize it here.” | Match by topic and source. Show candidates if several fit. |
+| “Does Grok have any work for me?” | Summarize tasks for this client and wait for approval. |
+
+You can also ask Grok Bot directly in its chat.
+
+> Leave a task for Codex in the outbox with the goal, constraints and expected result. Do not execute the task.
+
+Then ask Codex what arrived. Checks happen on demand. The bridge shares operation metadata and replies without copying private chat transcripts.
+
+### Troubleshoot by chat
+
+> Diagnose the bridge without sending anything. Check the installed version, marketplace, skill path, shared history, Drive account and outbox access. Preserve files and permissions. Keep credentials private.
+
+[Manual setup](../README.md#setup) · [Agent protocol](protocol.md) · [Security](../SECURITY.md)
+
+---
+
+## Português
+
+**Como instalar e usar o Grok Bot Bridge por conversa**
 
 Abra o Codex ou o Claude Code em qualquer projeto. Você pode começar mesmo sem a extensão instalada. Para o fluxo completo, você precisa de um Grok Bot configurado como [Cursor Automation](https://cursor.com/automations) com webhook e acesso ao Google Drive.
 

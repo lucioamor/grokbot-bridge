@@ -39,15 +39,15 @@ class TestBridge(unittest.TestCase):
         self.client.getresponse.return_value.status = 202
         for origin in bridge.CLIENTS:
             files = ["https://drive.google.com/file/d/test"]
-            self.assertEqual(bridge.send(origin, "ação 🚀", files), 0)
+            self.assertEqual(bridge.send(origin, "résumé 🚀", files), 0)
             method, path, body, headers = self.client.request.call_args.args
             self.assertEqual((method, path), ("POST", "/automations/webhook/test"))
             self.assertEqual(headers["Authorization"], "Bearer mock-only")
             data = json.loads(body)
-            self.assertEqual((data["source"], data["files"], data["command"]), (origin, files, "ação 🚀"))
+            self.assertEqual((data["source"], data["files"], data["command"]), (origin, files, "résumé 🚀"))
             self.assertRegex(data["id"], "^" + bridge.ID + "$")
         self.assertEqual(len(bridge.operations()), 2)
-        for item in ("mock-only", "command", "ação", "drive.google.com"):
+        for item in ("mock-only", "command", "résumé", "drive.google.com"):
             self.assertNotIn(item, bridge.history().read_text() + self.output.getvalue())
 
     def test_no_redirect_or_retry(self):

@@ -4,7 +4,7 @@ Delegate work to a Cursor Automation from **Claude Code** or **Codex**. Pick up 
 
 [![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
 
-[Install by chat](#install-by-chat) · [Guia em português](docs/setup-pt-BR.md) · [Manual setup](#setup) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
+[Install by chat](#install-by-chat) · [Conversation guide (EN / PT-BR)](docs/setup-pt-BR.md) · [Manual setup](#setup) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
 
 > **Claude Code**  “Send the attached brief to Grok Bot and ask for open questions.”
 >
@@ -45,17 +45,22 @@ If several requests match, pick one by topic or time. The bridge shares operatio
 
 ## How it works
 
+Codex and Claude Code have the same role. Both can send requests through the bridge and read replies directly from the same Drive outbox. The arrows show which service each client contacts.
+
 ```mermaid
-flowchart TD
-  C[Claude Code] -->|Explicit request| B[Bridge]
-  X[Codex] -->|Explicit request| B
-  B -->|HTTPS POST| A[Cursor Automation]
-  B -->|ID and status| L[Shared local history]
-  A --> H[Grok Bot chat]
-  A --> D[Google Drive outbox]
-  D -->|Read on request| C
-  D -->|Read on request| X
+flowchart TB
+  X[Codex] -->|Send| B[Grok Bot Bridge]
+  C[Claude Code] -->|Send| B
+  X -.->|Check replies| D[Google Drive outbox]
+  C -.->|Check replies| D
+  B -->|Webhook| A[Grok Bot on Cursor]
+  A -->|Save reply| D
+  A -->|Post reply| H[Grok Bot chat]
+  classDef client fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:2px
+  class X,C client
 ```
+
+Both plugins use `~/.claude/grokbot/ops.jsonl` to match operation IDs with replies. The history records the source, timestamp and HTTP status.
 
 ## Setup
 
@@ -128,7 +133,7 @@ Use python3 where appropriate. Doctor checks local configuration only. Dry runs 
 
 ## How replies work
 
-Ask in English or Portuguese in either client, e.g. “O que o Grok respondeu?” Claude Code also provides the plugin commands `/grokbot-bridge:grok` and `/grokbot-bridge:grok-inbox`. The installed instructions resolve scripts relative to the plugin, independent of your project.
+Ask either client “Has Grok replied yet?” Claude Code also provides the plugin commands `/grokbot-bridge:grok` and `/grokbot-bridge:grok-inbox`. The installed instructions resolve scripts relative to the plugin, independent of your project.
 
 | Event | Where it appears |
 | --- | --- |
@@ -146,20 +151,13 @@ python -I -X utf8 scripts/bridge.py inbox --source codex --directory "/path/to/!
 
 For automatic local lookup, create a private UTF-8 file named `drive.json` alongside `ops.jsonl` containing e.g. `{"root":"D:/My Drive/!Grok Bot"}`. Use the absolute path for your own account. Verify with `python -I -X utf8 scripts/bridge.py inbox --source codex --local`. Sync can lag behind the connector.
 
-Try “Veja se o Grok respondeu ao pedido do Claude”, “Mostre todas as operações pendentes do Grok” or “Tem alguma tarefa do Grok para o Codex?”. A topic may require clarification when several requests are pending because the log omits message text.
+Try “Has Grok replied to my last Claude Code request?”, “List all pending Grok requests” or “Does Grok have any tasks for Codex?” If several requests match, the agent may ask you to choose one because the log omits message text.
 
 ## Updating and recovering
 
 From a clean checkout run `git pull --ff-only origin main`, then rerun `./scripts/install.ps1` and start fresh sessions. Review any marketplace path conflict before continuing. Allow read access to the installed plugin and outbox, write access to the private history directory and HTTPS access to api2.cursor.sh for sends only.
 
 Version 0.3.1 adds `new-id` and `send --id` for replay protection. Reuse one generated ID across permission prompts. The bridge reserves it before sending and appends an HTTP outcome when known. The latest row per ID wins. A crash may leave an unknown outcome. Check the outbox and chat before authorizing another attempt. The legacy wrappers generate a fresh ID on each call. See the [protocol](docs/protocol.md) for details.
-
-## Upgrading from 0.2
-
-- Both wrappers now use Python. Existing invocations default to claude-code. Pass `-Source codex` in PowerShell or `--source codex` before the command in Bash. Use links from drive.google.com or docs.google.com for attachments in !Grok Bot/uploads.
-- The payload keeps id, command, files, source and sentAt. New IDs have a longer random suffix. Existing four-digit suffixes still match.
-- Both clients use `~/.claude/grokbot/ops.jsonl`. Older summaries are ignored. New records omit command text. No migration required.
-- Update the automation instructions to support incoming Codex tasks. Existing ID-based replies remain readable.
 
 ## Troubleshooting
 
