@@ -4,13 +4,46 @@ Delegate work to a Cursor Automation from **Claude Code** or **Codex**. Pick up 
 
 [![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
 
-[Setup](#setup) · [How replies work](#how-replies-work) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
+[Install by chat](#install-by-chat) · [Guia em português](docs/setup-pt-BR.md) · [Manual setup](#setup) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
 
 > **Claude Code**  “Send the attached brief to Grok Bot and ask for open questions.”
 >
 > **Codex**  “Check what Grok replied to my last Claude request.”
 
 The first request starts a run. The second reads Google Drive on demand. Neither client runs a background listener. Reading an incoming task never authorizes execution.
+
+## Install by chat
+
+Paste this into **Codex or Claude Code** from any project. No bridge plugin is needed to start. Bring your own Grok Bot running as a [Cursor Automation](https://cursor.com/automations) with a webhook and private Google Drive access.
+
+```text
+Set up https://github.com/lucioamor/grokbot-bridge for my user account.
+Read the README and SECURITY.md. Find and verify an existing checkout or
+clone into a dedicated permanent directory outside my current project.
+Preserve local changes. Check Python, both CLIs and existing marketplaces.
+On Windows with both clients use PowerShell 7 and scripts/install.ps1.
+Otherwise follow the individual setup steps for each available client.
+Check credentials privately. Never ask me to paste secrets into chat.
+Check the intended Drive account and the private !Grok Bot folder.
+Guide me through missing credentials, permissions and Cursor instructions.
+Run offline tests and dry runs. Verify installed versions and skill discovery
+outside the checkout. Report what works and what still needs my input.
+Do not call the webhook, upload files or change sharing during setup.
+```
+
+Once installed, start a **new session** in another project and ask “Check my Grok Bot inbox without sending anything.” If the agent cannot read Drive, follow [How replies work](#how-replies-work). An empty inbox is a valid result only after a successful listing.
+
+### Try a handoff
+
+These are example messages. The first one authorizes a real run that may consume your automation quota.
+
+1. **Claude Code** → “Ask Grok Bot for three risks of launching a public beta. Send only that question.”
+2. **Codex** → “Has Grok answered my beta question from Claude Code? Summarize the reply and flag anything awaiting my decision.”
+3. **Codex** → “Draft a launch checklist here using those findings. Leave my files unchanged.”
+
+If several requests match, pick one by topic or time. The bridge shares operation metadata and Drive replies. It does not copy private chat transcripts or project files between clients.
+
+## How it works
 
 ```mermaid
 flowchart TD
@@ -30,6 +63,13 @@ Use Python 3.11+ with the standard library, a webhook-enabled [Cursor Automation
 
 ### Install from the repository root
 
+For a fresh checkout, start in a directory where you keep long-lived tools. Skip cloning if you already have a trusted copy.
+
+```sh
+git clone https://github.com/lucioamor/grokbot-bridge.git
+cd grokbot-bridge
+```
+
 On Windows with both CLIs installed, run `./scripts/install.ps1` from PowerShell 7. It registers the local checkout for the current user, verifies both plugin versions and never calls the webhook. Keep the checkout in place. Open new sessions after installation.
 
 Alternatively install either client individually from a trusted checkout.
@@ -47,6 +87,12 @@ codex plugin add grokbot-bridge@grokbot-bridge
 claude plugin marketplace add .
 claude plugin install grokbot-bridge@grokbot-bridge --scope user
 ```
+
+### Connect your automation and Drive
+
+1. In your private Drive, create or reuse `!Grok Bot` with two direct subfolders, `uploads` and `outbox`. Keep them private.
+2. Enable a webhook on your Cursor Automation. Give it access to read uploads and write replies. Merge the [instruction block](docs/automation-instruction.md) into its existing rules and save it. The installer cannot configure your remote bot.
+3. Connect the intended Drive account in each client or [configure local sync](#how-replies-work). Ask each client to list the outbox without opening unrelated files. Check the account before resolving duplicate folders.
 
 ### Credentials
 
@@ -74,6 +120,7 @@ Windows user-level variables are also detected when both process variables are a
 ```sh
 python -I -X utf8 scripts/bridge.py doctor
 python -I -X utf8 scripts/bridge.py send --source codex --dry-run -- "preview"
+python -I -X utf8 scripts/bridge.py send --source claude-code --dry-run -- "preview"
 python -B -m unittest discover -s tests -v
 ```
 
