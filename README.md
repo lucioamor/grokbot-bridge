@@ -9,8 +9,13 @@ Grok Bot Bridge creates a two-way communication bus between your local coding ag
 | Grok Build | Desktop and terminal skills | `to-grok-build_` |
 | Antigravity | App and CLI skill | `to-antigravity_` |
 | Devin CLI | Optional local skill | `to-devin_` |
+| Hermes Agent | Profile skill | `to-hermes_` |
+| OpenClaw | State or workspace skill | `to-openclaw_` |
+| Other local agents | Custom skill directory | `to-<client>_` |
 
-Live routine tested with Codex and Claude Code. Offline tests cover all five clients. Devin CLI runs locally. Devin Cloud is unsupported.
+Earlier versions completed live handoffs with Codex and Claude Code. 0.5.0 tests cover offline routing for seven clients and a custom ID. Additional clients need local skill discovery, Python execution and Drive access. Devin Cloud is unsupported.
+
+**0.5.0** · [One skill](skills/grokbot/SKILL.md) · [Custom clients](#add-a-client) · [Local npx](#local-npx)
 
 [![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
 
@@ -60,7 +65,9 @@ flowchart TB
     G[Grok Build]
     A[Antigravity]
     V[Devin CLI]
-    X ~~~ C ~~~ G ~~~ A ~~~ V
+    E[Hermes]
+    O[OpenClaw]
+    X ~~~ C ~~~ G ~~~ A ~~~ V ~~~ E ~~~ O
   end
   Clients -->|Send| B[Grok Bot Bridge]
   B -->|Webhook| R[Grok Bot routine]
@@ -68,7 +75,7 @@ flowchart TB
   R -->|Post reply| H[Grok Bot chat]
   Clients -.->|Check replies| D
   classDef client fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:2px
-  class X,C,G,A,V client
+  class X,C,G,A,V,E,O client
 ```
 
 Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records ID, source, UTC timestamp and HTTP status.
@@ -76,7 +83,7 @@ Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records I
 ## Setup
 
 1. Check Python 3.11+ (standard library only), installed clients, versions and marketplace paths. Resolve conflicts before installing.
-2. Install only the matching plugins or skills. Keep the checkout in place.
+2. Install only the requested plugins or skills. Keep the checkout in place for native marketplaces. Confirm profile scope before installing on shared machines.
 3. Connect the bearer webhook and private Drive. Merge the [automation instructions](docs/automation-instruction.md). Without Drive, replies stay in chat.
 4. Run [offline checks](#verify-without-sending). Confirm versions, activation and skill discovery in fresh sessions outside the checkout.
 
@@ -91,7 +98,7 @@ cd grokbot-bridge
 
 Windows with both CLIs installed? Run `./scripts/install.ps1` in PowerShell 7. It registers the checkout and verifies both user plugins offline.
 
-For individual installs, run the matching commands.
+Both native plugins expose the same skill through marketplace discovery. Claude Code also keeps its slash commands. For individual installs, run the matching commands.
 
 **Codex**
 
@@ -115,6 +122,8 @@ Select installed clients only. Use `python3` on Unix. The installer copies the s
 python -I scripts/install_skills.py grok-build antigravity
 # Optional, only if you use Devin CLI locally
 python -I scripts/install_skills.py devin
+# Optional, after checking profile visibility
+python -I scripts/install_skills.py hermes openclaw
 ```
 
 | Client | Global skill location |
@@ -122,8 +131,36 @@ python -I scripts/install_skills.py devin
 | [Grok Build desktop](https://docs.grok.com/build/agents-window/help/customization/skills) and [terminal](https://docs.grok.com/build/features/skills-plugins-marketplaces) | `~/.cursor/skills/grokbot` and `~/.grok/skills/grokbot` |
 | [Antigravity](https://antigravity.google/docs/skills/) | `~/.gemini/config/skills/grokbot` |
 | [Devin CLI](https://docs.devin.ai/cli/extensibility/skills/overview) | `%APPDATA%/devin/skills/grokbot` on Windows or `$XDG_CONFIG_HOME/devin/skills/grokbot` (default `~/.config/devin/skills/grokbot`) on Unix |
+| [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills/) | `$HERMES_HOME/skills/grokbot`, default `~/.hermes/skills/grokbot` |
+| [OpenClaw](https://docs.openclaw.ai/tools/skills) | `$OPENCLAW_STATE_DIR/skills/grokbot`, default `~/.openclaw/skills/grokbot`. Shared by agents using that state. |
 
 In a fresh session, prefer native `/grokbot` over imported plugins. Remote workers lack local credentials and Drive sync. Keep secrets private and cloud sync disabled during setup.
+
+### Add a client
+
+Choose a trusted absolute skill directory. The installer creates its `grokbot` child. For one OpenClaw agent, use its trusted workspace skills directory instead of shared state.
+
+```sh
+python -I scripts/install_skills.py --client my-agent --skills-dir "/absolute/path/to/skills"
+python -I "/absolute/path/to/skills/grokbot/scripts/bridge.py" send --source auto --dry-run -- preview
+```
+
+Use 1–48 lowercase ASCII letters, digits and single separating hyphens. Start with a letter. Reserve `auto` for detection and `claude` for the legacy Claude Code inbox. Register `my-agent` and `to-my-agent` in the [routine](docs/automation-instruction.md) before live use.
+
+**Which agent sent this?** An explicit `--source` wins. With `--source auto`, the installed helper reads its own manifest or recognizes its native plugin cache. Unknown or ambiguous installs stop. Installed apps, working directory and inherited session flags never choose the sender. For imported skills, pass the actual host ID explicitly.
+
+### Local npx
+
+Optional Node.js 20+ launcher. Requires Python 3.11+. No npm dependencies or install hooks. Test from the checkout before registry publication.
+
+```sh
+npm test
+npm pack --ignore-scripts
+npx --offline --yes --ignore-scripts "--package=$PWD/grokbot-bridge-0.5.0.tgz" grokbot-bridge --help
+npx --offline --yes --ignore-scripts "--package=$PWD/grokbot-bridge-0.5.0.tgz" grokbot-bridge send --source codex --dry-run -- preview
+```
+
+Supports standalone `install`, `doctor`, `drive`, `inbox`, `new-id` and `send`. Use absolute paths. Never point native marketplaces at a disposable npx cache. For private messages use stdin with `-`. See [package checks](docs/package.md).
 
 ### Connect your Grok Bot routine and Drive
 

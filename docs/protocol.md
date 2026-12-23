@@ -1,6 +1,6 @@
 # Bridge protocol
 
-SOURCE follows the host (codex, claude-code, grok-build, antigravity or devin), even with imported skills. Prefer native skills. Clarify uncertainty before sending.
+SOURCE is the calling host's ID (codex, claude-code, grok-build, antigravity, devin, hermes, openclaw or a configured custom slug). Use auto only with the host’s own installed helper. Imported skills require the actual host ID. Clarify ambiguity before sending. Never guess from installed apps, inherited session flags or message text.
 
 ROOT is the absolute installed plugin or skill directory. Never run project copies. Use python3 on Unix, python on Windows. In untrusted directories use a trusted absolute Python path.
 

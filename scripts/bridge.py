@@ -12,13 +12,40 @@ import sys
 
 HOST = "api2.cursor.sh"
 URL = re.compile(r"https://api2\.cursor\.sh(/automations/webhook/[a-zA-Z0-9_-]+)")
-TARGETS = {"codex": "codex", "claude-code": "claude", "grok-build": "grok-build",
-           "antigravity": "antigravity", "devin": "devin"}
-CLIENTS = tuple(TARGETS)
+SOURCE = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
 ID = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z-[0-9a-f]{4,32}"
 REPLY = re.compile(rf"({ID})_r(?!0+-)([0-9]{{2,6}})-(progress|question|final)\.md")
-TASK = re.compile(r"to-(" + "|".join(map(re.escape, TARGETS.values())) +
+TASK = re.compile(r"to-(" + SOURCE +
                   r")_\d{4}-\d\d-\d\d_[\w.-]+\.md")
+
+
+def valid_source(value):
+    # "claude" belongs to the original claude-code inbox.
+    return (isinstance(value, str) and len(value) <= 48 and value not in ("auto", "claude")
+            and re.fullmatch(SOURCE, value) is not None)
+
+
+def resolve_source(value, root=None):
+    if value == "auto":
+        # Installation identity, never executable availability or inherited session flags.
+        root = root or Path(__file__).resolve().parents[1]
+        marker = root / ".grokbot-bridge.json"
+        if marker.is_file():
+            value = json.loads(marker.read_text(encoding="utf-8"))["source"]
+        else:
+            cache = Path("plugins/cache/grokbot-bridge/grokbot-bridge")
+            hints = set()
+            for host, variable, default in (("codex", "CODEX_HOME", ".codex"),
+                                            ("claude-code", "CLAUDE_CONFIG_DIR", ".claude")):
+                home = Path(os.environ.get(variable) or Path.home() / default)
+                if home.is_absolute() and root.parent == (home / cache).resolve():
+                    hints.add(host)
+            if len(hints) != 1:
+                raise ValueError
+            value = hints.pop()
+    if not valid_source(value):
+        raise ValueError
+    return value
 
 
 def credentials():
@@ -99,7 +126,7 @@ def operations():
                     continue
                 source = row.get("source", "claude-code")
                 status = row.get("http")
-                if source in CLIENTS and (status is None or type(status) is int):
+                if valid_source(source) and (status is None or type(status) is int):
                     result[row["id"]] = {"source": source, "http": status}
             except (ValueError, RecursionError):
                 continue
@@ -110,7 +137,8 @@ def inbox(source, names, only=None):
     """Join a Drive listing with local history. Never interpret message bodies."""
     records = operations()
     tasks, replies = [], {}
-    target = TARGETS[source]
+    source = resolve_source(source)
+    target = "claude" if source == "claude-code" else source
     for name in names:
         task = TASK.fullmatch(name)
         if task and task[1] == target and not only:
@@ -141,7 +169,8 @@ def new_id():
 def send(source, command, files, dry_run=False, op=None):
     if op is not None and not re.fullmatch(ID, op):
         raise ValueError
-    if source not in CLIENTS or not command.strip() or any(not re.fullmatch(
+    source = resolve_source(source)
+    if not command.strip() or any(not re.fullmatch(
             r"https://(?:drive|docs)\.google\.com/[^\s]+", f) for f in files):
         raise ValueError
     if dry_run:
@@ -191,13 +220,13 @@ def main():
     cmds.add_parser("new-id")
     cmds.add_parser("drive")
     outgoing = cmds.add_parser("send")
-    outgoing.add_argument("--source", choices=CLIENTS, required=True)
+    outgoing.add_argument("--source", required=True, help="Client slug or auto")
     outgoing.add_argument("--dry-run", action="store_true")
     outgoing.add_argument("--id")
     outgoing.add_argument("command", help="Use - to read from stdin")
     outgoing.add_argument("files", nargs="*")
     incoming = cmds.add_parser("inbox")
-    incoming.add_argument("--source", choices=CLIENTS, required=True)
+    incoming.add_argument("--source", required=True, help="Client slug or auto")
     incoming.add_argument("--id")
     listing = incoming.add_mutually_exclusive_group(required=True)
     listing.add_argument("--directory", type=Path)
@@ -205,6 +234,11 @@ def main():
     listing.add_argument("--json", action="store_true", help="JSON filename array on stdin")
     listing.add_argument("--stdin", action="store_true", help="One Drive filename per line")
     args = parser.parse_args()
+    if args.action in ("send", "inbox"):
+        try:
+            args.source = resolve_source(args.source)
+        except (ValueError, OSError, KeyError, TypeError):
+            parser.exit(2, "Unknown or invalid client. Pass an explicit --source slug.\n")
     if args.action == "new-id":
         print(new_id())
     elif args.action == "drive":

@@ -23,7 +23,7 @@ jobs:
           cd "$(mktemp -d)"
           bash "$repo/scripts/send.sh" --source codex --dry-run -- "hello" | grep '"source": "codex"'
           bash "$repo/scripts/send.sh" --dry-run -- "preview" | grep '"source": "claude-code"'
-          for client in grok-build antigravity devin; do
+          for client in grok-build antigravity devin hermes openclaw sample-agent; do
             bash "$repo/scripts/send.sh" --source "$client" --dry-run -- "preview" | grep -F "\"source\": \"$client\""
           done
       - shell: pwsh
@@ -31,7 +31,22 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           $result = & "$env:GITHUB_WORKSPACE/scripts/send.ps1" -Source codex -DryRun -Command "preview" | ConvertFrom-Json
           if (!$result.dryRun -or $result.source -ne 'codex') { throw 'PowerShell smoke test failed' }
-          foreach ($client in 'grok-build','antigravity','devin') {
+          foreach ($client in 'grok-build','antigravity','devin','hermes','openclaw','sample-agent') {
             $result = & "$env:GITHUB_WORKSPACE/scripts/send.ps1" -Source $client -DryRun -Command "preview" | ConvertFrom-Json
             if (!$result.dryRun -or $result.source -ne $client) { throw 'Unexpected client' }
           }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm test
+      - shell: pwsh
+        run: |
+          $pack = npm pack --ignore-scripts --offline --json --pack-destination $env:RUNNER_TEMP | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$pack.filename) { throw 'Package build failed' }
+          Set-Location $env:RUNNER_TEMP
+          $spec = '--package=' + (Join-Path $env:RUNNER_TEMP $pack.filename)
+          npx --offline --yes --ignore-scripts $spec grokbot-bridge install --client ci-agent --skills-dir "$env:RUNNER_TEMP/skills"
+          if ($LASTEXITCODE) { throw 'Local npx installation failed' }
+          $result = python -I "$env:RUNNER_TEMP/skills/grokbot/scripts/bridge.py" send --source auto --dry-run -- preview | ConvertFrom-Json
+          if (!$result.dryRun -or $result.source -ne 'ci-agent') { throw 'Package routing failed' }

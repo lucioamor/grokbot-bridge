@@ -1,0 +1,26 @@
+{
+  "name": "grokbot-bridge",
+  "version": "0.5.0",
+  "description": "Delegate work to Grok Bot and retrieve replies across local coding agents.",
+  "license": "Apache-2.0",
+  "author": "Lucio Amorim",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucioamor/grokbot-bridge.git"
+  },
+  "bin": {
+    "grokbot-bridge": "bin/grokbot-bridge.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "files": [
+    "bin/grokbot-bridge.mjs",
+    "scripts/bridge.py",
+    "scripts/install_skills.py",
+    "skills/grokbot/SKILL.md",
+    "docs/*.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/package.test.mjs"
+  }
+}

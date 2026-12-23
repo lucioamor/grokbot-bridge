@@ -6,6 +6,8 @@
 
 Use any supported client. Bring a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Drive access.
 
+One skill serves all clients. For Hermes or OpenClaw, specify the intended profile. On a shared machine ask “Show the target skill directory and who can use it before installing.” See [custom client setup](../README.md#add-a-client).
+
 ### 1. Ask your agent to install the bridge
 
 ```text
@@ -76,6 +78,8 @@ Then ask Codex what arrived. Checks happen on demand. The bridge shares operatio
 **Como instalar e usar o Grok Bot Bridge por conversa**
 
 Use qualquer cliente compatível. Tenha uma [rotina do Grok Bot com gatilho de webhook](https://docs.grok.com/grok-bot/routine-triggers) e acesso privado ao Drive.
+
+Todos usam a mesma skill. Para Hermes ou OpenClaw, indique o perfil. Em máquina compartilhada, peça “Mostre a pasta de destino e quem terá acesso antes de instalar.” Veja [como adicionar outro cliente](../README.md#add-a-client).
 
 ## 1. Cole esta mensagem no agente
 
