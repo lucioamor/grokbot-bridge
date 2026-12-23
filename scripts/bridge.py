@@ -12,10 +12,13 @@ import sys
 
 HOST = "api2.cursor.sh"
 URL = re.compile(r"https://api2\.cursor\.sh(/automations/webhook/[a-zA-Z0-9_-]+)")
-CLIENTS = ("codex", "claude-code")
+TARGETS = {"codex": "codex", "claude-code": "claude", "grok-build": "grok-build",
+           "antigravity": "antigravity", "devin": "devin"}
+CLIENTS = tuple(TARGETS)
 ID = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z-[0-9a-f]{4,32}"
 REPLY = re.compile(rf"({ID})_r(?!0+-)([0-9]{{2,6}})-(progress|question|final)\.md")
-TASK = re.compile(r"to-(codex|claude)_\d{4}-\d\d-\d\d_[\w.-]+\.md")
+TASK = re.compile(r"to-(" + "|".join(map(re.escape, TARGETS.values())) +
+                  r")_\d{4}-\d\d-\d\d_[\w.-]+\.md")
 
 
 def credentials():
@@ -107,7 +110,7 @@ def inbox(source, names, only=None):
     """Join a Drive listing with local history. Never interpret message bodies."""
     records = operations()
     tasks, replies = [], {}
-    target = "codex" if source == "codex" else "claude"
+    target = TARGETS[source]
     for name in names:
         task = TASK.fullmatch(name)
         if task and task[1] == target and not only:

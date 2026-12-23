@@ -1,5 +1,5 @@
 ---
-description: Send a command to Grok Bot (Cursor Automation webhook)
+description: Send a command to Grok Bot through a routine webhook
 argument-hint: <command text>
 ---
 

@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory)][string]$Command,
   [string[]]$Files = @(),
-  [ValidateSet('claude-code','codex')][string]$Source = 'claude-code',
+  [ValidateSet('claude-code','codex','grok-build','antigravity','devin')][string]$Source = 'claude-code',
   [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'

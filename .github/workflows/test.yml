@@ -23,8 +23,15 @@ jobs:
           cd "$(mktemp -d)"
           bash "$repo/scripts/send.sh" --source codex --dry-run -- "hello" | grep '"source": "codex"'
           bash "$repo/scripts/send.sh" --dry-run -- "preview" | grep '"source": "claude-code"'
+          for client in grok-build antigravity devin; do
+            bash "$repo/scripts/send.sh" --source "$client" --dry-run -- "preview" | grep -F "\"source\": \"$client\""
+          done
       - shell: pwsh
         run: |
           Set-Location $env:RUNNER_TEMP
           $result = & "$env:GITHUB_WORKSPACE/scripts/send.ps1" -Source codex -DryRun -Command "preview" | ConvertFrom-Json
           if (!$result.dryRun -or $result.source -ne 'codex') { throw 'PowerShell smoke test failed' }
+          foreach ($client in 'grok-build','antigravity','devin') {
+            $result = & "$env:GITHUB_WORKSPACE/scripts/send.ps1" -Source $client -DryRun -Command "preview" | ConvertFrom-Json
+            if (!$result.dryRun -or $result.source -ne $client) { throw 'Unexpected client' }
+          }
