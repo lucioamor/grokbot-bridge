@@ -1,6 +1,6 @@
 # Grok Bot Bridge
 
-Send a task to **Grok Bot** from your coding agent. Pick up the reply in another client, even in a different project.
+Grok Bot Bridge creates a two-way communication bus between your local coding agents and Grok Bot. Send requests from any supported client, and pick up Grok Bot's replies or handoffs in any of them, even in a different project.
 
 | Local client | Integration | Task prefix |
 | --- | --- | --- |
