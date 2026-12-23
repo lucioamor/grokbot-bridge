@@ -2,7 +2,9 @@
 
 Delegate work to a Cursor Automation from **Claude Code** or **Codex**. Pick up the answer in either client, even in a different project.
 
-[Setup](#setup) · [How replies work](#how-replies-work) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
+[![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
+
+[Setup](#setup) · [How replies work](#how-replies-work) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
 
 > **Claude Code**  “Send the attached brief to Grok Bot and ask for open questions.”
 >
@@ -24,7 +26,7 @@ flowchart TD
 
 ## Setup
 
-Use Python 3.11+ with the standard library, a webhook-enabled [Cursor Automation](https://cursor.com/automations), and a Google Drive connector in each client that will read replies. Give the automation access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
+Use Python 3.11+ with the standard library, a webhook-enabled [Cursor Automation](https://cursor.com/automations), and a Google Drive connector or synced folder for receiving replies. Attachments require a connector that can upload and return private links. Give the automation access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
 
 ### Install from the repository root
 
@@ -53,19 +55,19 @@ Reuse existing values when upgrading. For new installations, get the URL and bea
 PowerShell 7
 
 ```powershell
-$env:GROKBOT_WEBHOOK_URL = Read-Host 'Webhook URL'
+$env:GROKBOT_WEBHOOK_URL = Read-Host 'Webhook URL' -MaskInput
 $env:GROKBOT_WEBHOOK_KEY = Read-Host 'Webhook key' -MaskInput
 ```
 
 Bash
 
 ```bash
-read -r -p 'Webhook URL: ' GROKBOT_WEBHOOK_URL
+read -rs -p 'Webhook URL: ' GROKBOT_WEBHOOK_URL
 read -rs -p 'Webhook key: ' GROKBOT_WEBHOOK_KEY
 export GROKBOT_WEBHOOK_URL GROKBOT_WEBHOOK_KEY
 ```
 
-Windows user-level variables are also detected when both process variables are absent. For WSL, configure its own environment. For shared history across runtimes set GROKBOT_HOME to the absolute path of the same directory in each runtime.
+Windows user-level variables are also detected when both process variables are absent. Git Bash needs a working python3. Native WSL has a separate home and environment. To share Windows credentials and locking from WSL with interop enabled, use Windows Python directly with the Windows path to the installed script. Otherwise set GROKBOT_HOME to an absolute directory in each runtime and avoid concurrent writers across OS boundaries.
 
 ### Verify without sending
 
@@ -94,6 +96,16 @@ Both clients read replies by ID. New tasks route by recipient. The assistant rea
 ```sh
 python -I -X utf8 scripts/bridge.py inbox --source codex --directory "/path/to/!Grok Bot/outbox"
 ```
+
+For automatic local lookup, create a private UTF-8 file named `drive.json` alongside `ops.jsonl` containing e.g. `{"root":"D:/My Drive/!Grok Bot"}`. Use the absolute path for your own account. Verify with `python -I -X utf8 scripts/bridge.py inbox --source codex --local`. Sync can lag behind the connector.
+
+Try “Veja se o Grok respondeu ao pedido do Claude”, “Mostre todas as operações pendentes do Grok” or “Tem alguma tarefa do Grok para o Codex?”. A topic may require clarification when several requests are pending because the log omits message text.
+
+## Updating and recovering
+
+From a clean checkout run `git pull --ff-only origin main`, then rerun `./scripts/install.ps1` and start fresh sessions. Review any marketplace path conflict before continuing. Allow read access to the installed plugin and outbox, write access to the private history directory and HTTPS access to api2.cursor.sh for sends only.
+
+Version 0.3.1 adds `new-id` and `send --id` for replay protection. Reuse one generated ID across permission prompts. The bridge reserves it before sending and appends an HTTP outcome when known. The latest row per ID wins. A crash may leave an unknown outcome. Check the outbox and chat before authorizing another attempt. The legacy wrappers generate a fresh ID on each call. See the [protocol](docs/protocol.md) for details.
 
 ## Upgrading from 0.2
 

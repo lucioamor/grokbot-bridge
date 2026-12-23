@@ -1,6 +1,6 @@
 {
   "name": "grokbot-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Delegate to Grok Bot and check replies in Google Drive.",
   "skills": "./codex-skills/",
   "interface": {

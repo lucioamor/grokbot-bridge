@@ -1,5 +1,6 @@
-"""Grok Bot Bridge. Python 3.9+ standard library only."""
+"""Grok Bot Bridge. Python 3.11+ standard library only."""
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import http.client
 import json
@@ -12,8 +13,8 @@ import sys
 HOST = "api2.cursor.sh"
 URL = re.compile(r"https://api2\.cursor\.sh(/automations/webhook/[a-zA-Z0-9_-]+)")
 CLIENTS = ("codex", "claude-code")
-ID = r"\d{4}-\d{2}-\d{2}T\d{6}Z-[0-9a-f]{4,32}"
-REPLY = re.compile(rf"({ID})_r([0-9]{{2,6}})-(progress|question|final)\.md")
+ID = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z-[0-9a-f]{4,32}"
+REPLY = re.compile(rf"({ID})_r(?!0+-)([0-9]{{2,6}})-(progress|question|final)\.md")
 TASK = re.compile(r"to-(codex|claude)_\d{4}-\d\d-\d\d_[\w.-]+\.md")
 
 
@@ -41,6 +42,47 @@ def history():
     return directory / "ops.jsonl"
 
 
+def local_drive():
+    # Private per-user preference, never taken from the project or a message.
+    path = history().with_name("drive.json")
+    root = Path(json.loads(path.read_text(encoding="utf-8"))["root"])
+    if not root.is_absolute() or root.name != "!Grok Bot" or not (root / "outbox").is_dir():
+        raise ValueError
+    return root
+
+
+@contextmanager
+def journal():
+    """Lock only local updates. The OS releases the lock on process exit."""
+    log = history()
+    log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    def private(path, flags):
+        return os.open(path, flags, 0o600)
+    with open(log.with_suffix(".lock"), "a+b", opener=private) as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        with open(log, "a+b", opener=private) as stream:
+            if stream.tell():
+                stream.seek(-1, os.SEEK_END)
+                if stream.read(1) != b"\n":
+                    stream.write(b"\n")
+            yield stream
+            stream.flush()
+            os.fsync(stream.fileno())
+
+
+def record(meta, status, reserve=False):
+    with journal() as stream:
+        if reserve and meta["id"] in operations():
+            raise ValueError("ID already reserved")
+        stream.write((json.dumps(dict(**meta, http=status)) + "\n").encode())
+
+
 def operations():
     path = history()
     if not path.exists():
@@ -56,7 +98,7 @@ def operations():
                 status = row.get("http")
                 if source in CLIENTS and (status is None or type(status) is int):
                     result[row["id"]] = {"source": source, "http": status}
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 continue
     return result
 
@@ -89,51 +131,66 @@ def inbox(source, names, only=None):
     return {"tasks": sorted(tasks), "operations": rows}
 
 
-def send(source, command, files, dry_run=False):
-    if not command.strip() or any(not re.fullmatch(
+def new_id():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ-") + secrets.token_hex(12)
+
+
+def send(source, command, files, dry_run=False, op=None):
+    if op is not None and not re.fullmatch(ID, op):
+        raise ValueError
+    if source not in CLIENTS or not command.strip() or any(not re.fullmatch(
             r"https://(?:drive|docs)\.google\.com/[^\s]+", f) for f in files):
         raise ValueError
     if dry_run:
         print(json.dumps(dict(source=source, files=len(files), dryRun=True)))
         return 0
     path, key = credentials()
-    if key in command or any(key in f for f in files):
+    if any(key in value or path in value for value in [command, *files]):
         raise ValueError
     now = datetime.now(timezone.utc)
-    op = now.strftime("%Y-%m-%dT%H%M%SZ-") + secrets.token_hex(8)
+    op = op or new_id()
     meta = dict(id=op, source=source, sentAt=now.isoformat())
     body = json.dumps(dict(**meta, command=command, files=files), ensure_ascii=False).encode()
-    # Open before making the request. A logging error must never cause a retry.
-    log = history()
-    log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(log, "ab", opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
-        print("ID", op, flush=True)
-        conn = http.client.HTTPSConnection(HOST, timeout=30)
-        status = None
-        try:
-            conn.request("POST", path, body, {"Authorization": "Bearer " + key,
-                         "Content-Type": "application/json; charset=utf-8"})
-            status = conn.getresponse().status
-            print("HTTP", status, flush=True)
-        except (OSError, http.client.HTTPException):
-            print("Delivery unknown. Check the chat and outbox before resending.", file=sys.stderr)
-        finally:
-            conn.close()
-        try:
-            stream.write((json.dumps(dict(**meta, http=status)) + "\n").encode())
-            stream.flush()
-        except OSError:
-            print("History unavailable. Keep the ID. Do not retry automatically.", file=sys.stderr)
+    # Persist unknown before POST, even if the process is killed during delivery.
+    try:
+        record(meta, None, reserve=True)
+    except ValueError:
+        print("ID unavailable. Check history. No request sent.", file=sys.stderr)
+        return 1
+    print("ID", op, flush=True)
+    conn = http.client.HTTPSConnection(HOST, timeout=30)
+    try:
+        conn.request("POST", path, body, {"Authorization": "Bearer " + key,
+                     "Content-Type": "application/json; charset=utf-8"})
+        status = conn.getresponse().status
+    except (OSError, http.client.HTTPException):
+        print("Delivery unknown. Check chat and outbox. Do not retry.", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+    try:
+        record(meta, status)
+    except OSError:
+        print("History unavailable. Keep the ID. Do not retry automatically.", file=sys.stderr)
+    print("HTTP", status, flush=True)
     return 0 if status and 200 <= status < 300 else 1
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "Invalid arguments. See --help.\n")
+
+
 def main():
-    parser = argparse.ArgumentParser()
+    parser = Parser()
     cmds = parser.add_subparsers(dest="action", required=True)
     cmds.add_parser("doctor")
+    cmds.add_parser("new-id")
+    cmds.add_parser("drive")
     outgoing = cmds.add_parser("send")
     outgoing.add_argument("--source", choices=CLIENTS, required=True)
     outgoing.add_argument("--dry-run", action="store_true")
+    outgoing.add_argument("--id")
     outgoing.add_argument("command", help="Use - to read from stdin")
     outgoing.add_argument("files", nargs="*")
     incoming = cmds.add_parser("inbox")
@@ -141,17 +198,33 @@ def main():
     incoming.add_argument("--id")
     listing = incoming.add_mutually_exclusive_group(required=True)
     listing.add_argument("--directory", type=Path)
+    listing.add_argument("--local", action="store_true")
+    listing.add_argument("--json", action="store_true", help="JSON filename array on stdin")
     listing.add_argument("--stdin", action="store_true", help="One Drive filename per line")
     args = parser.parse_args()
-    if args.action == "doctor":
+    if args.action == "new-id":
+        print(new_id())
+    elif args.action == "drive":
+        print(local_drive())
+    elif args.action == "doctor":
         credentials()
         print("Configuration valid. Offline check only. History entries:", len(operations()))
     elif args.action == "send":
         command = sys.stdin.read() if args.command == "-" else args.command
-        return send(args.source, command, args.files, args.dry_run)
+        return send(args.source, command, args.files, args.dry_run, args.id)
     else:
-        names = (p.name for p in args.directory.iterdir() if p.is_file()) if args.directory else (
-            line.rstrip("\r\n") for line in sys.stdin)
+        if args.id and not re.fullmatch(ID, args.id):
+            raise ValueError
+        if args.local:
+            args.directory = local_drive() / "outbox"
+        if args.directory:
+            names = (p.name for p in args.directory.iterdir() if not p.is_symlink() and p.is_file())
+        elif args.json:
+            names = json.load(sys.stdin)
+            if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+                raise ValueError
+        else:
+            names = (line.rstrip("\r\n") for line in sys.stdin)
         print(json.dumps(inbox(args.source, names, args.id), indent=2))
     return 0
 
@@ -159,6 +232,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError, TypeError):
+    except (ValueError, OSError, TypeError, KeyError, RecursionError):
         sys.exit("Check webhook configuration, input, Drive links and history permissions. "
                  "If an ID appeared, verify delivery before retrying.")
