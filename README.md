@@ -10,7 +10,7 @@ Send a task to **Grok Bot** from your coding agent. Pick up the reply in another
 | Antigravity | App and CLI skill | `to-antigravity_` |
 | Devin CLI | Optional local skill | `to-devin_` |
 
-Codex and Claude Code have been tested with a live routine. The additional skills have offline routing tests. Devin Cloud is outside the scope of the local installer.
+Live routine tested with Codex and Claude Code. Offline tests cover all five clients. Devin CLI runs locally. Devin Cloud is unsupported.
 
 [![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
 
@@ -20,43 +20,36 @@ Codex and Claude Code have been tested with a live routine. The additional skill
 >
 > **Codex**  “Check what Grok replied to my last Claude request.”
 
-The first request starts a run. The second reads Google Drive on demand. The bridge does not run a background listener. Reading an incoming task never authorizes execution.
+Send on request. Check Drive on demand. No background polling. Incoming tasks always need your approval.
 
 ## Install by chat
 
-Paste this into your local coding agent from any project. You’ll need a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Google Drive access. Grok Build is an optional client. You can use the bridge without installing it.
+Paste into any local coding agent. You need a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Drive access. Grok Build is optional.
 
 ```text
-Set up https://github.com/lucioamor/grokbot-bridge for my user account.
-Read the README and SECURITY.md. Find and verify an existing checkout or
-clone into a dedicated permanent directory outside my current project.
-Preserve local changes. Check Python, installed clients and existing marketplaces.
-On Windows with Codex and Claude Code use PowerShell 7 and scripts/install.ps1.
-For a single plugin follow its individual setup. Use scripts/install_skills.py
-only for installed Grok Build, Antigravity and Devin CLI clients.
-Check credentials privately. Never ask me to paste secrets into chat.
-Check the intended Drive account and the private !Grok Bot folder.
-Guide me through missing credentials, permissions and Grok Bot routine instructions.
-Run offline tests and dry runs. Verify installed versions and skill discovery
-outside the checkout. Report what works and what still needs my input.
-Do not call the webhook, upload files or change sharing during setup.
+Install https://github.com/lucioamor/grokbot-bridge for my local clients.
+Follow README.md and SECURITY.md. Verify the checkout or clone outside
+this project. Preserve local changes. Check Drive access and credentials
+privately. Never request or reveal secrets in chat, call the webhook, upload files
+or change sharing. Run offline tests. Verify skills from another folder.
+Report results and blockers.
 ```
 
-Once installed, start a **new session** in another project and ask “Check my Grok Bot inbox without sending anything.” If the agent cannot read Drive, follow [How replies work](#how-replies-work). An empty inbox is a valid result only after a successful listing.
+In a **new session** outside the checkout, ask “Check my Grok Bot inbox without sending anything.” If [Drive access](#how-replies-work) fails, report the error. Only a complete listing can confirm an empty inbox.
 
 ### Try a handoff
 
-These are example messages. The first one authorizes a real run that may consume your automation quota.
+Step 1 authorizes a live run and may consume quota.
 
 1. **Claude Code** → “Ask Grok Bot for three risks of launching a public beta. Send only that question.”
 2. **Codex** → “Has Grok answered my beta question from Claude Code? Summarize the reply and flag anything awaiting my decision.”
 3. **Codex** → “Draft a launch checklist here using those findings. Leave my files unchanged.”
 
-If several requests match, pick one by topic or time. The bridge shares operation metadata and Drive replies. It does not copy private chat transcripts or project files between clients.
+Resolve ambiguous requests by topic or time. Clients share metadata and Drive replies. Chat transcripts and project files stay local unless explicitly shared.
 
 ## How it works
 
-All clients are peers. Solid arrows show how a request travels. The dotted line shows where clients look for replies on demand.
+Solid arrows trace delivery. The dotted arrow shows an on-demand inbox check.
 
 ```mermaid
 flowchart TB
@@ -78,24 +71,27 @@ flowchart TB
   class X,C,G,A,V client
 ```
 
-All clients on the same machine and user profile use `~/.claude/grokbot/ops.jsonl` to match operation IDs with replies. The history records the source, timestamp and HTTP status.
+Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records ID, source, UTC timestamp and HTTP status.
 
 ## Setup
 
-Use Python 3.11+ with the standard library, a Grok Bot routine with a bearer-authenticated webhook, and a Google Drive connector or synced folder for receiving replies. Attachments require a connector that can upload and return private links. Give the bot access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
+1. Check Python 3.11+ (standard library only), installed clients, versions and marketplace paths. Resolve conflicts before installing.
+2. Install only the matching plugins or skills. Keep the checkout in place.
+3. Connect the bearer webhook and private Drive. Merge the [automation instructions](docs/automation-instruction.md). Without Drive, replies stay in chat.
+4. Run [offline checks](#verify-without-sending). Confirm versions, activation and skill discovery in fresh sessions outside the checkout.
 
 ### Install from the repository root
 
-For a fresh checkout, start in a directory where you keep long-lived tools. Skip cloning if you already have a trusted copy.
+Reuse a trusted checkout or clone into a permanent tools directory.
 
 ```sh
 git clone https://github.com/lucioamor/grokbot-bridge.git
 cd grokbot-bridge
 ```
 
-On Windows with the Codex and Claude Code CLIs installed, run `./scripts/install.ps1` from PowerShell 7. It registers the local checkout for the current user, verifies both plugin versions and never calls the webhook. Keep the checkout in place. Open new sessions after installation.
+Windows with both CLIs installed? Run `./scripts/install.ps1` in PowerShell 7. It registers the checkout and verifies both user plugins offline.
 
-Alternatively install either client individually from a trusted checkout.
+For individual installs, run the matching commands.
 
 **Codex**
 
@@ -113,7 +109,7 @@ claude plugin install grokbot-bridge@grokbot-bridge --scope user
 
 ### Install local skills
 
-Choose only the clients you use. Run from the trusted checkout with Python 3.11+ (`python3` on Unix). The installer copies the skill, protocol and helper into the selected user directories. It skips identical files and refuses to overwrite unrecognized or modified skills.
+Select installed clients only. Use `python3` on Unix. The installer copies the skill, protocol and helper. It skips identical files and stops on unmanaged or modified skills.
 
 ```sh
 python -I scripts/install_skills.py grok-build antigravity
@@ -127,17 +123,17 @@ python -I scripts/install_skills.py devin
 | [Antigravity](https://antigravity.google/docs/skills/) | `~/.gemini/config/skills/grokbot` |
 | [Devin CLI](https://docs.devin.ai/cli/extensibility/skills/overview) | `%APPDATA%/devin/skills/grokbot` on Windows or `$XDG_CONFIG_HOME/devin/skills/grokbot` (default `~/.config/devin/skills/grokbot`) on Unix |
 
-Start a fresh session and look for `/grokbot`. If the client also imports Claude plugins, prefer the native skill. Remote workers do not inherit your local credentials or synced Drive. Keep secrets private and do not enable cloud sync as part of setup.
+In a fresh session, prefer native `/grokbot` over imported plugins. Remote workers lack local credentials and Drive sync. Keep secrets private and cloud sync disabled during setup.
 
 ### Connect your Grok Bot routine and Drive
 
-1. In your private Drive, create or reuse `!Grok Bot` with two direct subfolders, `uploads` and `outbox`. Keep them private.
-2. Ask Grok Bot for a routine with a webhook trigger, then open the routine’s Webhook section. Give it access to read uploads and write replies. Merge the [instruction block](docs/automation-instruction.md) into its existing rules and save it. The installer cannot configure your remote bot.
-3. Connect the intended Drive account in each client or [configure local sync](#how-replies-work). Ask each client to list the outbox without opening unrelated files. Check the account before resolving duplicate folders.
+1. Create or reuse private `!Grok Bot` with direct children `uploads` and `outbox`.
+2. Ask Grok Bot for a webhook routine. Grant read access to uploads and write access to outbox. Merge the [instruction block](docs/automation-instruction.md) into the routine and save. This step is manual.
+3. Connect each client to the intended account or [configure local sync](#how-replies-work). List the outbox. Resolve ambiguous folders first. Attachments need a connector that returns private upload links.
 
 ### Credentials
 
-Reuse existing values when upgrading. For new installations, get the URL and bearer token from the routine. This bridge accepts the bearer endpoint on `api2.cursor.sh` only. A [signed Grok Automation webhook](https://docs.grok.com/grok/automations/webhooks) uses a different protocol. Never substitute its signing secret. Supply only the token after Bearer. Never paste credentials into a chat. For a temporary session, start your client from the same terminal after setting the variables.
+Reuse existing credentials or open the routine’s Webhook section. Use the `api2.cursor.sh` URL and token without the Bearer prefix. Never use a [signed Grok Automation webhook](https://docs.grok.com/grok/automations/webhooks) secret or paste credentials into chat. For temporary access, launch the client from the same terminal.
 
 PowerShell 7
 
@@ -154,7 +150,7 @@ read -rs -p 'Webhook key: ' GROKBOT_WEBHOOK_KEY
 export GROKBOT_WEBHOOK_URL GROKBOT_WEBHOOK_KEY
 ```
 
-Windows user-level variables are also detected when both process variables are absent. Git Bash needs a working python3. Native WSL has a separate home and environment. To share Windows credentials and locking from WSL with interop enabled, use Windows Python directly with the Windows path to the installed script. Otherwise set GROKBOT_HOME to an absolute directory in each runtime and avoid concurrent writers across OS boundaries.
+Windows reads user variables only when both process variables are absent. Git Bash needs python3. WSL has a separate home and environment. With interop, use Windows Python and Windows paths to share credentials and locks. Otherwise set GROKBOT_HOME per runtime to an absolute directory. Avoid concurrent cross-OS writes.
 
 ### Verify without sending
 
@@ -179,7 +175,7 @@ Ask any client “Has Grok replied yet?” Claude Code also provides the plugin 
 | Completion | `<id>_r03-final.md` |
 | New work | Task prefix from the table above followed by `<date>_<slug>.md` |
 
-All clients read replies by ID. New tasks route by recipient. The assistant reads the Drive contents through the connector. The offline helper only indexes filenames and local history. With a synced outbox you can inspect it directly.
+Replies match by ID. Tasks match by recipient. The helper indexes filenames and history only. Read content through Drive or a synced folder.
 
 ```sh
 python -I -X utf8 scripts/bridge.py inbox --source codex --directory "/path/to/!Grok Bot/outbox"
@@ -187,13 +183,13 @@ python -I -X utf8 scripts/bridge.py inbox --source codex --directory "/path/to/!
 
 For automatic local lookup, create a private UTF-8 file named `drive.json` alongside `ops.jsonl` containing e.g. `{"root":"D:/My Drive/!Grok Bot"}`. Use the absolute path for your own account. Verify with `python -I -X utf8 scripts/bridge.py inbox --source codex --local`. Sync can lag behind the connector.
 
-Try “Has Grok replied to my last Claude Code request?”, “List all pending Grok requests” or “Does Grok have any tasks for Codex?” If several requests match, the agent may ask you to choose one because the log omits message text.
+Try “List pending Grok requests” or “Any tasks for Codex?”
 
 ## Updating and recovering
 
-From a clean checkout run `git pull --ff-only origin main`, then rerun the installer for your selected plugins or skills and start fresh sessions. Review any marketplace path conflict before continuing. Allow read access to the installed plugin and outbox, write access to the private history directory and HTTPS access to api2.cursor.sh for sends only.
+Clean checkout only. Run `git pull --ff-only origin main`, reinstall selected clients and restart sessions. Resolve marketplace conflicts first. Allow plugin and outbox reads, private history writes and HTTPS to api2.cursor.sh for sends only.
 
-Version 0.3.1 adds `new-id` and `send --id` for replay protection. Reuse one generated ID across permission prompts. The bridge reserves it before sending and appends an HTTP outcome when known. The latest row per ID wins. A crash may leave an unknown outcome. Check the outbox and chat before authorizing another attempt. The legacy wrappers generate a fresh ID on each call. See the [protocol](docs/protocol.md) for details.
+Since 0.3.1, `new-id` and `send --id` reserve one ID per request. Reuse it across permission prompts. Latest history row wins. After a crash, check chat and outbox before authorizing another attempt. Legacy wrappers generate fresh IDs per call. See [protocol](docs/protocol.md).
 
 ## Troubleshooting
 

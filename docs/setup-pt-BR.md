@@ -4,31 +4,17 @@
 
 ## English
 
-Start in Codex, Claude Code, Grok Build, Antigravity or Devin CLI in any project. You can ask the agent to install the bridge before the plugin is available. You’ll need a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Google Drive access.
+Use any supported client. Bring a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Drive access.
 
 ### 1. Ask your agent to install the bridge
 
 ```text
-Set up https://github.com/lucioamor/grokbot-bridge for my user account
-in the installed clients. Use plugins for Codex and Claude Code.
-For Grok Build, Antigravity and Devin CLI use scripts/install_skills.py
-with only the corresponding installed clients listed in the README.
-
-Read README.md and SECURITY.md. Verify any existing checkout and its
-origin. If needed, clone into a permanent directory outside this project.
-Preserve local changes. Check Python 3.11+, the CLIs and marketplaces.
-Check installed versions before updating anything.
-
-On Windows with both plugin clients, use PowerShell 7 and scripts/install.ps1.
-Otherwise follow the individual instructions in the README.
-
-Check webhook configuration privately. Never display credentials or ask
-me to put them in chat. Verify the intended Drive account and folders.
-Walk me through any missing steps, then resume validation.
-
-Run offline tests and dry runs. Verify installed versions, activation
-and skill discovery outside the checkout. Report what you could verify.
-Do not call the webhook, upload files or change sharing during setup.
+Install https://github.com/lucioamor/grokbot-bridge for my local clients.
+Follow README.md and SECURITY.md. Verify the checkout or clone outside
+this project. Preserve local changes. Check Drive access and credentials
+privately. Never request or reveal secrets in chat, call the webhook, upload files
+or change sharing. Run offline tests. Verify skills from another folder.
+Report results and blockers.
 ```
 
 ### 2. Connect your accounts once
@@ -52,13 +38,13 @@ An empty inbox is normal on first use. If access fails, ask which account, folde
 
 ### 4. Try one live handoff
 
-The first message authorizes a real request and may consume automation quota.
+The first message authorizes a live run and may consume quota.
 
 > **In Claude Code** — Send Grok Bot one test without attachments. Ask it to reply PONG in chat and save the final reply in the outbox using the request ID.
 
 > **In Codex** — Check Grok’s reply to my Claude Code test. Show the answer and which client sent the request. Do not resend.
 
-HTTP 200 means the webhook accepted the request. Look for a final reply in Drive. If it takes time, check the bot chat and Drive sync before considering another send. Switch clients to test the reverse direction with a separately authorized request.
+HTTP 200 confirms acceptance. Check Drive for the final reply. If delayed, check chat and sync before any retry. Reversing roles requires a new authorization.
 
 ### 5. Continue the conversation
 
@@ -89,36 +75,20 @@ Then ask Codex what arrived. Checks happen on demand. The bridge shares operatio
 
 **Como instalar e usar o Grok Bot Bridge por conversa**
 
-Abra o Codex, Claude Code, Grok Build, Antigravity ou Devin CLI em qualquer projeto. Você pode começar mesmo sem a extensão instalada. Para o fluxo completo, você precisa de uma [rotina do Grok Bot com gatilho de webhook](https://docs.grok.com/grok-bot/routine-triggers) e acesso ao Google Drive.
+Use qualquer cliente compatível. Tenha uma [rotina do Grok Bot com gatilho de webhook](https://docs.grok.com/grok-bot/routine-triggers) e acesso privado ao Drive.
 
 ## 1. Cole esta mensagem no agente
 
 ```text
-Instale e configure o https://github.com/lucioamor/grokbot-bridge
-para o meu usuário nos clientes disponíveis. Use os plugins para Codex e Claude Code.
-Para Grok Build, Antigravity e Devin CLI, use scripts/install_skills.py
-somente com os clientes instalados, conforme o README.
-
-Leia o README e o SECURITY.md. Procure uma instalação anterior e confira
-a origem. Se precisar clonar, use uma pasta permanente fora do projeto
-atual. Preserve minhas alterações. Verifique Python 3.11+, as CLIs e os
-marketplaces. Se já estiver instalado, confira a versão antes de atualizar.
-
-No Windows com Codex e Claude Code, use PowerShell 7 e scripts/install.ps1.
-Nos demais casos, siga a instalação individual do README.
-
-Confira a configuração do webhook sem mostrar os valores nem me pedir
-segredos pelo chat. Verifique a conta do Drive e as pastas da ponte.
-Se faltar algo, guie-me pelo passo exato e depois retome a validação.
-
-Rode os testes locais e os dry-runs. Confira versões, ativação e descoberta
-das skills fora do repositório. Diga o que foi comprovado e o que falta.
-Não acione o webhook, não envie arquivos nem altere compartilhamentos.
+Instale https://github.com/lucioamor/grokbot-bridge nos meus clientes locais.
+Siga README.md e SECURITY.md. Verifique o repositório ou clone fora deste
+projeto. Preserve alterações locais. Confira o Drive e as credenciais em
+privado. Não peça nem revele segredos no chat, acione o webhook, envie arquivos ou
+altere permissões. Rode os testes offline. Verifique as skills em outra
+pasta. Relate resultados e bloqueios.
 ```
 
 ## 2. Conecte o bot uma vez
-
-O agente pode conferir a instalação local. Estes passos dependem do acesso às suas contas.
 
 | Onde | O que conferir |
 | --- | --- |
@@ -139,13 +109,13 @@ Uma caixa vazia é normal no primeiro uso. Se o agente não tiver acesso, peça 
 
 ## 4. Faça o primeiro teste real quando quiser
 
-A mensagem abaixo autoriza um envio e pode consumir a cota da automação. Use apenas se quiser testar de verdade.
+A primeira mensagem autoriza um envio real e pode consumir sua cota.
 
 > **No Claude Code** — Envie ao Grok Bot um único teste sem anexos. Peça que responda PONG no chat e grave a resposta final na outbox com o ID recebido.
 
 > **No Codex** — Confira se o Grok respondeu ao teste que pedi pelo Claude Code. Mostre a resposta e a origem. Não reenvie.
 
-HTTP 200 indica que a solicitação foi aceita. A resposta final deve aparecer no Drive. Se demorar, confira o chat do bot e a sincronização antes de pensar em repetir o pedido. Para testar o sentido inverso, troque os clientes e autorize outro envio.
+HTTP 200 confirma o recebimento. Busque a resposta final no Drive. Se demorar, confira chat e sincronização antes de reenviar. Inverter os papéis exige nova autorização.
 
 ## 5. Continue a conversa
 
