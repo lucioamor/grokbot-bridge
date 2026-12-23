@@ -1,31 +1,33 @@
 # Grok Bot Bridge
 
+**Ask Grok Bot a question in one agent and pick up the answer in another, without copying messages between chats.**
+
+Works with **Codex**, **Claude Code**, **Grok Build** (formerly Cursor), **Antigravity**, **Devin CLI**, **Hermes Agent** and **OpenClaw**.
+
+[Install by chat](#install-by-chat) · [How it works](#how-it-works) · [Manual setup](#setup) · [Conversation guide (EN / PT-BR)](docs/setup-pt-BR.md)
+
+## Why this exists
+
+You ask Grok Bot to review a launch plan while working in Claude Code. By the time the answer arrives, you’re in another project in Codex. You want the findings in front of you without tracking down the original chat, copying the answer or asking Grok Bot to do the work twice.
+
 Grok Bot Bridge creates a two-way communication bus between your local coding agents and Grok Bot. Send requests from any supported client, and pick up Grok Bot's replies or handoffs in any of them, even in a different project.
 
-| Local client | Integration | Task prefix |
-| --- | --- | --- |
-| Codex | Plugin | `to-codex_` |
-| Claude Code | Plugin | `to-claude_` |
-| Grok Build | Desktop and terminal skills | `to-grok-build_` |
-| Antigravity | App and CLI skill | `to-antigravity_` |
-| Devin CLI | Optional local skill | `to-devin_` |
-| Hermes Agent | Profile skill | `to-hermes_` |
-| OpenClaw | State or workspace skill | `to-openclaw_` |
-| Other local agents | Custom skill directory | `to-<client>_` |
+## What you can do
 
-Earlier versions completed live handoffs with Codex and Claude Code. 0.5.0 tests cover offline routing for seven clients and a custom ID. Additional clients need local skill discovery, Python execution and Drive access. Devin Cloud is unsupported.
+| You want to | Ask your agent |
+| --- | --- |
+| Get a second opinion | “Ask Grok Bot to find the three riskiest assumptions in this plan.” |
+| Follow up from another project | “What did Grok Bot say about the launch plan I sent from Claude Code?” |
+| Find unfinished work | “Which requests are still open, and which need my input?” |
+| Pick up a handoff | “Has Grok Bot left anything for OpenClaw? Summarize it before we start.” |
 
-**0.5.0** · [One skill](skills/grokbot/SKILL.md) · [Custom clients](#add-a-client) · [Local npx](#local-npx)
+## Recommended workflow
 
-[![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
+1. **Claude Code** — “Send only the launch checklist to Grok Bot. Ask which steps lack a rollback plan.”
+2. **Codex** — “Check Grok Bot’s reply to my checklist review. Which gaps could block the launch?”
+3. **Codex** — “Draft the missing rollback steps here. Leave my files unchanged.”
 
-[Install by chat](#install-by-chat) · [Conversation guide (EN / PT-BR)](docs/setup-pt-BR.md) · [Manual setup](#setup) · [Automation instructions](docs/automation-instruction.md) · [Protocol](docs/protocol.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
-
-> **Claude Code**  “Send the attached brief to Grok Bot and ask for open questions.”
->
-> **Codex**  “Check what Grok replied to my last Claude request.”
-
-Send on request. Check Drive on demand. No background polling. Incoming tasks always need your approval.
+The first prompt authorizes a live request and may use your quota. The second reads existing replies. You decide what happens next.
 
 ## Install by chat
 
@@ -41,16 +43,6 @@ Report results and blockers.
 ```
 
 In a **new session** outside the checkout, ask “Check my Grok Bot inbox without sending anything.” If [Drive access](#how-replies-work) fails, report the error. Only a complete listing can confirm an empty inbox.
-
-### Try a handoff
-
-Step 1 authorizes a live run and may consume quota.
-
-1. **Claude Code** → “Ask Grok Bot for three risks of launching a public beta. Send only that question.”
-2. **Codex** → “Has Grok answered my beta question from Claude Code? Summarize the reply and flag anything awaiting my decision.”
-3. **Codex** → “Draft a launch checklist here using those findings. Leave my files unchanged.”
-
-Resolve ambiguous requests by topic or time. Clients share metadata and Drive replies. Chat transcripts and project files stay local unless explicitly shared.
 
 ## How it works
 
@@ -79,6 +71,29 @@ flowchart TB
 ```
 
 Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records ID, source, UTC timestamp and HTTP status.
+
+## Supported clients
+
+All clients use [one skill](skills/grokbot/SKILL.md). A reply follows the request ID. A new task goes to its named recipient.
+
+| Local client | Integration | Task prefix |
+| --- | --- | --- |
+| Codex | Plugin | `to-codex_` |
+| Claude Code | Plugin | `to-claude_` |
+| Grok Build (formerly Cursor) | Desktop and terminal skills | `to-grok-build_` |
+| Antigravity | App and CLI skill | `to-antigravity_` |
+| Devin CLI | Optional local skill | `to-devin_` |
+| Hermes Agent | Profile skill | `to-hermes_` |
+| OpenClaw | State or workspace skill | `to-openclaw_` |
+| Other local agents | Custom skill directory | `to-<client>_` |
+
+Earlier versions completed live handoffs with Codex and Claude Code. 0.5.0 tests cover offline routing for seven clients and a custom ID. Additional clients need local skill discovery, Python execution and Drive access. Devin Cloud is unsupported.
+
+### What it does not do
+
+- It never polls the inbox in the background. Ask when you want an update.
+- It does not sync entire chats or project folders. Send only the context or files you choose.
+- It never treats a reply or handoff as permission to act.
 
 ## Setup
 
@@ -151,7 +166,9 @@ Use 1–48 lowercase ASCII letters, digits and single separating hyphens. Start 
 
 ### Local npx
 
-Optional Node.js 20+ launcher. Requires Python 3.11+. No npm dependencies or install hooks. Test from the checkout before registry publication.
+**Local package only.** Version 0.5.0 has been tested with `npx` from a local archive. It has not been published to npm. For everyday setup, use [Install by chat](#install-by-chat).
+
+To test the package from a trusted checkout, use Node.js 20+ and Python 3.11+ in PowerShell 7 or Bash. No npm dependencies or install hooks.
 
 ```sh
 npm test
@@ -237,6 +254,12 @@ Since 0.3.1, `new-id` and `send --id` reserve one ID per request. Reuse it acros
 | No replies | Check Drive account, folder access, automation instructions and chat. |
 | Conflict | Inspect duplicate sequence numbers or updates after a final. |
 | Sandbox denies access | Check permissions for the history directory, network and Drive connection. |
+
+## Project resources
+
+[![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
+
+[Routine instructions](docs/automation-instruction.md) · [Agent protocol](docs/protocol.md) · [Security](SECURITY.md) · [Package checks](docs/package.md)
 
 ## Authorship and maintenance
 
