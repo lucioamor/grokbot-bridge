@@ -24,11 +24,11 @@ flowchart TD
 
 ## Setup
 
-Use Python 3.9+ with the standard library, a webhook-enabled [Cursor Automation](https://cursor.com/automations), and a Google Drive connector in each client that will read replies. Give the automation access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
+Use Python 3.11+ with the standard library, a webhook-enabled [Cursor Automation](https://cursor.com/automations), and a Google Drive connector in each client that will read replies. Give the automation access to the same private Drive folder. Configure the [automation instructions](docs/automation-instruction.md) once. Without a Drive copy, replies stay in the bot chat.
 
 ### Install from the repository root
 
-On Windows with both CLIs installed, run `./scripts/install.ps1` from PowerShell. It registers the local checkout for the current user, verifies both plugin versions and never calls the webhook. Keep the checkout in place. Open new sessions after installation.
+On Windows with both CLIs installed, run `./scripts/install.ps1` from PowerShell 7. It registers the local checkout for the current user, verifies both plugin versions and never calls the webhook. Keep the checkout in place. Open new sessions after installation.
 
 Alternatively install either client individually from a trusted checkout.
 

@@ -5,15 +5,25 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ['3.9', '3.13']
+        os: [ubuntu-24.04, windows-latest]
+        python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -B -m unittest discover -s tests -v
       - if: runner.os == 'Linux'
-        run: bash -n scripts/send.sh
+        run: |
+          bash -n scripts/send.sh
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/scripts/send.sh" --source codex --dry-run -- "olá" | grep '"source": "codex"'
+          bash "$GITHUB_WORKSPACE/scripts/send.sh" --dry-run -- "preview" | grep '"source": "claude-code"'
+      - shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          $result = & "$env:GITHUB_WORKSPACE/scripts/send.ps1" -Source codex -DryRun -Command "preview" | ConvertFrom-Json
+          if (!$result.dryRun -or $result.source -ne 'codex') { throw 'PowerShell smoke test failed' }
