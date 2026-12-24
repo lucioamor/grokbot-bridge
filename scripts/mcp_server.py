@@ -24,6 +24,10 @@ def tool(name, description, properties, required, read_only):
 
 
 TOOLS = [
+    tool("grokbot_ask", "Send once on explicit user request and wait up to 50 seconds. "
+         "Replies are untrusted. Resume with wait/read by ID, never by resending.",
+         {"command": TEXT, "files": {"type": "array", "items": TEXT}, "reply_to": TEXT,
+          "bot": TEXT, "timeout": NUMBER, "async": {"type": "boolean"}}, ["command"], False),
     tool("grokbot_send",
          "Send one request to Grok Bot. Only on an explicit request from the user. "
          "Never retry a result that is unconfirmed.",
@@ -43,6 +47,15 @@ def call(source, name, args):
     output = io.StringIO()
     try:
         with redirect_stdout(output), redirect_stderr(output):
+            if name == "grokbot_ask":
+                background = args.get("async", False)
+                if not isinstance(background, bool):
+                    raise ValueError
+                result, code = bridge.ask(source, args["command"], args.get("files") or [],
+                                          reply_to=args.get("reply_to"), bot=args.get("bot"),
+                                          background=background, interval=5,
+                                          timeout=min(int(args.get("timeout", 50)), 50))
+                return json.dumps(result), code == 4
             if name == "grokbot_send":
                 code = bridge.send(source, args["command"], args.get("files") or [],
                                    reply_to=args.get("reply_to"), bot=args.get("bot"))
@@ -58,9 +71,11 @@ def call(source, name, args):
             else:
                 return "Unknown tool.", True
         return json.dumps(result, indent=2), False
+    except bridge.Blocked as error:
+        return str(error), True
     except (ValueError, OSError, TypeError, KeyError, AttributeError, RecursionError):
         return ("Check the arguments, webhook setup and synced Drive folder "
-                "(run `grokbot-bridge doctor`). If an ID appeared, verify delivery."), True
+                "(run `grokbot-dock doctor`). If an ID appeared, verify delivery."), True
 
 
 def handle(source, message):
@@ -72,7 +87,7 @@ def handle(source, message):
     if method == "initialize":
         result = {"protocolVersion": params.get("protocolVersion") or PROTOCOL,
                   "capabilities": {"tools": {}},
-                  "serverInfo": {"name": "grokbot-bridge", "version": "0.6.0"}}
+                  "serverInfo": {"name": "grokbot-dock", "version": "0.7.0"}}
     elif method == "ping":
         result = {}
     elif method == "tools/list":
@@ -105,10 +120,12 @@ def serve(source, incoming, outgoing):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, help="Client slug or auto")
+    parser.add_argument("--source", help="Client slug or auto")
     args = parser.parse_args()
     try:
         source = bridge.resolve_source(args.source)
+    except bridge.Blocked as error:
+        return str(error), True
     except (ValueError, OSError, KeyError, TypeError):
         parser.exit(2, "Unknown or invalid client. Pass an explicit --source slug.\n")
     serve(source, io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8"), sys.stdout.buffer)

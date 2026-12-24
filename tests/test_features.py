@@ -49,6 +49,67 @@ class TestFeatures(unittest.TestCase):
     def sent_body(self):
         return json.loads(self.client.request.call_args.args[2])
 
+    def test_ask_states_and_single_post(self):
+        bridge.save_drive(self.outbox.parent)
+        for kinds, state, expected in [
+                (["final"], "final", 0), (["question"], "question", 3),
+                ([], "pending", 2), (["progress"], "progress", 2),
+                (["final", "progress"], "conflict", 4), ([None, "final"], "incomplete", 2)]:
+            op = bridge.new_id()
+            for i, kind in enumerate(kinds, 1):
+                if kind:
+                    self.reply(op, i, kind, "answer")
+            self.client.reset_mock()
+            result, code = bridge.ask("codex", "test", [], op=op, timeout=0)
+            self.client.request.assert_called_once()
+            self.assertEqual((result["id"], result["state"], code), (op, state, expected))
+            self.assertEqual(result["text"], "answer" if expected in (0, 3) else None)
+            self.assertEqual(bool(result.get("timedOut")), expected == 2)
+            self.assertTrue(result["untrusted"])
+
+    def test_ask_ambiguous_post_and_duplicate(self):
+        self.client.getresponse.side_effect = TimeoutError()
+        result, code = bridge.ask("cli", "test", [], background=True)
+        self.assertEqual((result["state"], code), ("unconfirmed", 4))
+        self.assertIsNone(bridge.operations()[result["id"]]["http"])
+        with self.assertRaises(bridge.Blocked):
+            bridge.ask("cli", "test", [], background=True, op=result["id"])
+        self.client.request.assert_called_once()
+
+    def test_ask_unavailable_drive(self):
+        with self.assertRaises(bridge.Blocked):
+            bridge.ask("cli", "test", [])
+        self.client.request.assert_not_called()
+        bridge.save_drive(self.outbox.parent)
+        with patch.object(bridge, "wait", side_effect=OSError):
+            result, code = bridge.ask("cli", "test", [])
+        self.assertEqual((result["state"], code), ("read-error", 4))
+        self.assertIn(result["id"], bridge.operations())
+        self.client.request.assert_called_once()
+
+    def test_source_preferences(self):
+        self.assertEqual(bridge.resolve_source(None, self.home), "cli")
+        (self.home / "source.json").write_text('{"source":"custom"}')
+        self.assertEqual(bridge.resolve_source(None, self.home), "custom")
+        cache = self.home.resolve() / "plugins/cache/grokbot-dock/grokbot-dock/0.7.0"
+        with patch.dict(os.environ, CODEX_HOME=str(self.home)):
+            self.assertEqual(bridge.resolve_source(None, cache), "codex")
+            self.assertEqual(bridge.resolve_source("explicit", cache), "explicit")
+
+    def test_mcp_ask(self):
+        bridge.save_drive(self.outbox.parent)
+        op = bridge.new_id()
+        self.reply(op, 1, "final", "hello")
+        with patch.object(bridge, "new_id", return_value=op):
+            text, failed = mcp_server.call("codex", "grokbot_ask", {"command": "test", "timeout": 0})
+        self.assertFalse(failed)
+        self.assertEqual(json.loads(text)["text"], "hello")
+        self.client.request.assert_called_once()
+        self.client.getresponse.return_value.status = 503
+        text, failed = mcp_server.call("codex", "grokbot_ask", {"command": "test", "async": True})
+        self.assertTrue(failed)
+        self.assertEqual(json.loads(text)["state"], "unconfirmed")
+
     def test_delivery_results(self):
         for status, expected in ((200, "delivered"), (401, "refused"), (302, "refused"),
                                  (503, "unconfirmed")):
@@ -227,7 +288,7 @@ class TestFeatures(unittest.TestCase):
         mcp_server.serve("codex", incoming, stream)
         answers = [json.loads(line) for line in stream.getvalue().splitlines()]
         self.assertEqual([a["id"] for a in answers], [1, 2, 3, 4, 5, None])
-        self.assertEqual(len(answers[1]["result"]["tools"]), 4)
+        self.assertEqual(len(answers[1]["result"]["tools"]), 5)
         self.assertIn("RESULT delivered", answers[2]["result"]["content"][0]["text"])
         self.assertTrue(answers[3]["result"]["isError"])
         self.assertEqual(answers[4]["error"]["code"], -32601)

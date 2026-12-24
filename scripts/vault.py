@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 
+# Stable key for existing credentials.
 SERVICE = "grokbot-bridge"
 
 
@@ -96,7 +97,7 @@ def save(name, pair):
         _run(["security", "-i"], f"add-generic-password -U -s {SERVICE} -a {name} "
                                  f"-X {value.encode('utf-8').hex()}\n")
     else:
-        _run(["secret-tool", "store", "--label", "Grok Bot Bridge",
+        _run(["secret-tool", "store", "--label", "GrokBot Dock",
               "service", SERVICE, "account", name], value)
     if load(name) != pair:
         raise OSError("The secret store did not keep the value")

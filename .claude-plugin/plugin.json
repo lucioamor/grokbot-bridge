@@ -1,13 +1,13 @@
 {
-  "name": "grokbot-bridge",
+  "name": "grokbot-dock",
   "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": {
     "name": "Lucio Amorim",
     "url": "https://github.com/lucioamor"
   },
-  "homepage": "https://github.com/lucioamor/grokbot-bridge",
-  "repository": "https://github.com/lucioamor/grokbot-bridge",
+  "homepage": "https://github.com/lucioamor/grokbot-dock",
+  "repository": "https://github.com/lucioamor/grokbot-dock",
   "license": "Apache-2.0",
   "keywords": [
     "grok-bot",

@@ -1,29 +1,30 @@
 {
-  "name": "grokbot-bridge",
-  "version": "0.6.0",
-  "description": "A shared Grok Bot inbox for all your coding agents: send from one, wait and read in any.",
+  "name": "grokbot-dock",
+  "version": "0.7.0",
+  "description": "Ask Grok Bot from your terminal or coding agent and pick up replies in a shared inbox.",
   "license": "Apache-2.0",
   "author": "Lucio Amorim",
-  "homepage": "https://github.com/lucioamor/grokbot-bridge#readme",
-  "bugs": "https://github.com/lucioamor/grokbot-bridge/issues",
+  "homepage": "https://github.com/lucioamor/grokbot-dock#readme",
+  "bugs": "https://github.com/lucioamor/grokbot-dock/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lucioamor/grokbot-bridge.git"
+    "url": "git+https://github.com/lucioamor/grokbot-dock.git"
   },
-  "keywords": ["grok-bot", "grok", "claude-code", "codex", "mcp", "agent-to-agent", "webhook", "cli"],
+  "keywords": ["grokbot", "grok-bot", "grok", "claude-code", "codex", "mcp", "agent-to-agent", "webhook", "cli"],
   "bin": {
-    "grokbot-bridge": "bin/grokbot-bridge.mjs"
+    "grokbot-dock": "bin/grokbot-dock.mjs"
   },
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public" },
   "files": [
-    "bin/grokbot-bridge.mjs",
+    "bin/grokbot-dock.mjs",
     "scripts/bridge.py",
     "scripts/install_skills.py",
     "scripts/mcp_server.py",
     "scripts/vault.py",
     "skills/grokbot/SKILL.md",
     "docs/*.md",
+    "docs/assets/demo.svg",
     "SECURITY.md",
     "CHANGELOG.md"
   ],

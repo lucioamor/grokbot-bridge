@@ -1,5 +1,5 @@
 {
-  "name": "grokbot-bridge",
+  "name": "grokbot-dock",
   "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive.",
   "owner": {
     "name": "Lucio Amorim",
@@ -7,7 +7,7 @@
   },
   "plugins": [
     {
-      "name": "grokbot-bridge",
+      "name": "grokbot-dock",
       "source": "./",
       "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive."
     }

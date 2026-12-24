@@ -78,6 +78,8 @@ class TestBridge(unittest.TestCase):
         bridge.history().write_text("broken\n" + json.dumps(dict(id=OLD, http=200, summary="private")))
         task = "to-codex_2026-12-23_example.md"
         names = [task, task.replace("codex", "claude"), OLD + "_r10-question.md", OLD + "_r02-progress.md"]
+        self.assertEqual(bridge.inbox("codex", names)["operations"][0]["state"], "incomplete")
+        names.extend(f"{OLD}_r{i:02}-progress.md" for i in range(1, 10) if i != 2)
         view = bridge.inbox("codex", names)
         self.assertEqual(view["tasks"], [task])
         self.assertEqual(view["operations"][0]["state"], "question")

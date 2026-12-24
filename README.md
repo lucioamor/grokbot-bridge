@@ -1,6 +1,8 @@
-# Grok Bot Bridge
+# GrokBot Dock
 
-**A shared Grok Bot inbox for all your coding agents.** Ask in one agent, wait for the answer or pick it up in another, without copying messages between chats.
+**Ask Grok Bot in one agent. Pick up the answer in another.**
+
+GrokBot Dock brings a shared Grok Bot inbox to your terminal and coding agents. Independent project, unaffiliated with xAI.
 
 Works with **Codex**, **Claude Code**, **Grok Build** (formerly Cursor), **Antigravity**, **Devin CLI**, **Hermes Agent**, **OpenClaw** and any MCP client.
 
@@ -15,27 +17,56 @@ It uses only the documented [routine webhook](https://docs.grok.com/grok-bot/rou
 Needs Node.js 20+, Python 3.11+ and a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers).
 
 ```sh
-npm install -g grokbot-bridge
-grokbot-bridge setup
-grokbot-bridge setup --drive "/absolute/path/to/!Grok Bot"
-grokbot-bridge doctor
+npx grokbot-dock ask --dry-run -- "Preview without sending"
+npx grokbot-dock init
 ```
 
-`setup` asks for the webhook URL and key with hidden input and stores them in the OS secret store. Run it yourself in a terminal, never through an agent chat. The `--drive` step is only for a synced Drive folder. Then merge the [instruction block](docs/automation-instruction.md) into your routine.
+Run `init` in your own terminal. It saves the webhook URL and key in the OS secret store with hidden input, finds or asks for the synced Drive folder, points to the [instruction block](docs/automation-instruction.md) for your routine and checks the result. It sends a test only if you say yes. If you stop halfway, run it again: finished steps are kept. `setup`, `setup --drive` and `doctor` do the same steps one at a time.
 
 ```sh
-grokbot-bridge send --source claude-code -- "List the three riskiest assumptions in: ..."
-grokbot-bridge wait <ID> --source claude-code
-grokbot-bridge read <ID> --source claude-code
+npx grokbot-dock ask "What could go wrong with this launch plan? ..."
 ```
 
-Without installing: `npx grokbot-bridge --help`.
+To use the shorter commands below, run `npm install -g grokbot-dock`. From a checkout you can use `node bin/grokbot-dock.mjs` in place of `grokbot-dock`.
+
+### Ask once and resume by ID
+
+`ask` checks the synced outbox before sending, submits once and waits up to 600 seconds. The ID goes to stderr before submission. Use `--json` for a single JSON result on stdout with the ID, delivery status, state and untrusted answer text. Read all updates with `read`.
+
+```sh
+grokbot-dock ask --json --timeout 90 -- "Compare these two designs: ..."
+grokbot-dock ask --async --bot research -- "Review this assumption: ..."
+grokbot-dock wait <ID>
+grokbot-dock read <ID>
+```
+
+`--async` needs no synced folder and returns on acceptance (exit 0). It starts no background process. With a Drive connector only, retrieve replies there. After a timeout or interruption, check the existing ID. Repeating `ask` creates another request. See [exit codes](#wait-read-and-continue).
+
+### Your inbox in the terminal
+
+```sh
+grokbot-dock ask --title "Launch review" -- "What could go wrong with this plan? ..."
+grokbot-dock list --open
+grokbot-dock last
+grokbot-dock reply 7f32ab "Use option B and finish."
+grokbot-dock watch
+```
+
+`list` shows recent requests from every client. `last` prints the newest reply of the newest request. `reply` is a **new live request** that continues an earlier one, with the same bot. These commands, `wait` and `read` accept the short ID that `list` shows. If it matches more than one request, you are asked for the full ID.
+
+`watch` prints each new reply or task until you press Ctrl+C. Give it an ID to stop when that request finishes, `--timeout` to limit it or `--jsonl` for scripts. Each client keeps its own place across restarts. The first run reports everything already in the outbox. After an interruption an event can repeat, but it is not lost. `watch` prints filenames and states, never reply text, and never sends.
+
+Request text is not saved locally. `--title` is optional: it stays in your local history and is not sent to Grok Bot.
+
+### Upgrading from Grok Bot Bridge
+
+The executable and native plugin ID changed to `grokbot-dock`. Disable the old plugin before installing Dock to avoid duplicate skills. Keep your existing credentials, history and Drive settings. Re-run `install` for standalone skills. The vault service and skill marker keep their legacy identifiers for compatibility.
 
 ## Why this exists
 
 You ask Grok Bot to review a launch plan while working in Claude Code. By the time the answer arrives, you’re in another project in Codex. You want the findings in front of you without tracking down the original chat, copying the answer or asking Grok Bot to do the work twice.
 
-Grok Bot Bridge creates a two-way communication bus between your local coding agents and Grok Bot. Send requests from any supported client, and pick up Grok Bot's replies or handoffs in any of them, even in a different project.
+Send requests from any supported client, and pick up Grok Bot's replies or handoffs in any of them, even in a different project.
 
 ## What you can do
 
@@ -59,7 +90,7 @@ The first prompt authorizes a live request and may use your quota. The second re
 Paste into any local coding agent. You need a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers) and private Drive access. Grok Build is optional.
 
 ```text
-Install https://github.com/lucioamor/grokbot-bridge for my local clients.
+Install https://github.com/lucioamor/grokbot-dock for my local clients.
 Follow README.md and SECURITY.md. Verify the checkout or clone outside
 this project. Preserve local changes. Check Drive access and credentials
 privately. Never request or reveal secrets in chat, call the webhook, upload files
@@ -86,7 +117,7 @@ flowchart TB
     O[OpenClaw]
     X ~~~ C ~~~ G ~~~ A ~~~ V ~~~ E ~~~ O
   end
-  Clients -->|Send| B[Grok Bot Bridge]
+  Clients -->|Send| B[GrokBot Dock]
   B -->|Webhook| R[Grok Bot routine]
   R -->|Save reply| D[Google Drive outbox]
   R -->|Post reply| H[Grok Bot chat]
@@ -95,7 +126,7 @@ flowchart TB
   class X,C,G,A,V,E,O client
 ```
 
-Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records ID, source, UTC timestamp and HTTP status.
+Local clients share `~/.claude/grokbot/ops.jsonl` per user. Each entry records ID, source, UTC timestamp, HTTP status and, if used, the bot name, the continued ID and your title.
 
 ## Supported clients
 
@@ -116,7 +147,7 @@ Earlier versions completed live handoffs with Codex and Claude Code. Tests cover
 
 ### What it does not do
 
-- It never polls in the background. `wait` checks only while you run it.
+- It never polls in the background. `wait` and `watch` check only while you run them.
 - It does not sync entire chats or project folders. Send only the context or files you choose.
 - It never treats a reply or handoff as permission to act.
 
@@ -132,13 +163,13 @@ Earlier versions completed live handoffs with Codex and Claude Code. Tests cover
 No clone needed.
 
 ```sh
-claude plugin marketplace add lucioamor/grokbot-bridge
-claude plugin install grokbot-bridge@grokbot-bridge --scope user
+claude plugin marketplace add lucioamor/grokbot-dock
+claude plugin install grokbot-dock@grokbot-dock --scope user
 ```
 
 ```sh
-codex plugin marketplace add lucioamor/grokbot-bridge
-codex plugin add grokbot-bridge@grokbot-bridge
+codex plugin marketplace add lucioamor/grokbot-dock
+codex plugin add grokbot-dock@grokbot-dock
 ```
 
 ### Skills for other local agents
@@ -146,11 +177,11 @@ codex plugin add grokbot-bridge@grokbot-bridge
 Select installed clients only. The installer copies the skill, protocol and helpers. It skips identical files and stops on unmanaged or modified skills.
 
 ```sh
-grokbot-bridge install grok-build antigravity
+grokbot-dock install grok-build antigravity
 # Optional, only if you use Devin CLI locally
-grokbot-bridge install devin
+grokbot-dock install devin
 # Optional, after checking profile visibility
-grokbot-bridge install hermes openclaw
+grokbot-dock install hermes openclaw
 ```
 
 From a checkout, use `python -I scripts/install_skills.py <client>` instead (`python3` on Unix).
@@ -170,8 +201,8 @@ In a fresh session, prefer native `/grokbot` over imported plugins. Remote worke
 For development, or to register a local folder as the marketplace. Keep the checkout in place.
 
 ```sh
-git clone https://github.com/lucioamor/grokbot-bridge.git
-cd grokbot-bridge
+git clone https://github.com/lucioamor/grokbot-dock.git
+cd grokbot-dock
 ```
 
 Windows with both CLIs installed? Run `./scripts/install.ps1` in PowerShell 7. It registers the checkout and verifies both user plugins offline.
@@ -181,24 +212,24 @@ Windows with both CLIs installed? Run `./scripts/install.ps1` in PowerShell 7. I
 Choose a trusted absolute skill directory. The installer creates its `grokbot` child. For one OpenClaw agent, use its trusted workspace skills directory instead of shared state.
 
 ```sh
-grokbot-bridge install --client my-agent --skills-dir "/absolute/path/to/skills"
+grokbot-dock install --client my-agent --skills-dir "/absolute/path/to/skills"
 python -I "/absolute/path/to/skills/grokbot/scripts/bridge.py" send --source auto --dry-run -- preview
 ```
 
 Use 1–48 lowercase ASCII letters, digits and single separating hyphens. Start with a letter. Reserve `auto` for detection and `claude` for the legacy Claude Code inbox. Register `my-agent` and `to-my-agent` in the [routine](docs/automation-instruction.md) before live use.
 
-**Which agent sent this?** An explicit `--source` wins. With `--source auto`, the installed helper reads its own manifest or recognizes its native plugin cache. Unknown or ambiguous installs stop. Installed apps, working directory and inherited session flags never choose the sender. For imported skills, pass the actual host ID explicitly.
+**Which agent sent this?** An explicit `--source` wins. Otherwise `wait` and `read` first reuse the recorded source for that ID. Dock uses the installation identity, then an optional `source.json` beside `ops.jsonl` (for example `{"source":"my-agent"}`), then `cli`. With `--source auto`, the installed helper reads its own manifest or recognizes its native plugin cache. Unknown or ambiguous installs stop. Installed apps, working directory and inherited session flags never choose the sender. For imported skills, pass the actual host ID explicitly.
 
 ### MCP server
 
-For clients that speak MCP but have no skills. On native Windows, start npm commands through `cmd /c` if your client cannot launch them directly. Four tools: `grokbot_send`, `grokbot_inbox`, `grokbot_read`, `grokbot_wait`. Reading needs a synced Drive folder. Keep your client's approval prompt on for `grokbot_send`.
+For clients that speak MCP but have no skills. On native Windows, start npm commands through `cmd /c` if your client cannot launch them directly. Five tools: `grokbot_ask`, `grokbot_send`, `grokbot_inbox`, `grokbot_read`, `grokbot_wait`. Reading needs a synced Drive folder. Keep your client's approval prompt on for both `grokbot_send` and `grokbot_ask`. The latter accepts `timeout` (up to 50 seconds of polling) and `async`. Resume pending IDs with `grokbot_wait` or `grokbot_read`.
 
 ```sh
-claude mcp add grokbot -- grokbot-bridge mcp --source claude-code
+claude mcp add grokbot -- grokbot-dock mcp --source claude-code
 ```
 
 ```json
-{ "mcpServers": { "grokbot": { "command": "npx", "args": ["-y", "grokbot-bridge", "mcp", "--source", "my-agent"] } } }
+{ "mcpServers": { "grokbot": { "command": "npx", "args": ["-y", "grokbot-dock", "mcp", "--source", "my-agent"] } } }
 ```
 
 ### Connect your Grok Bot routine and Drive
@@ -209,7 +240,7 @@ claude mcp add grokbot -- grokbot-bridge mcp --source claude-code
 
 ### Credentials
 
-Open the routine's Webhook section and run `grokbot-bridge setup` (or `python -I scripts/bridge.py setup`). Enter the `api2.cursor.sh` URL and the token without the Bearer prefix. They go to Windows Credential Manager, macOS Keychain or, on Linux, the Secret Service (`secret-tool`). `grokbot-bridge forget` removes them. Never use a [signed Grok Automation webhook](https://docs.grok.com/grok/automations/webhooks) secret or paste credentials into chat.
+Open the routine's Webhook section and run `grokbot-dock setup` (or `python -I scripts/bridge.py setup`). Enter the `api2.cursor.sh` URL and the token without the Bearer prefix. They go to Windows Credential Manager, macOS Keychain or, on Linux, the Secret Service (`secret-tool`). `grokbot-dock forget` removes them. Never use a [signed Grok Automation webhook](https://docs.grok.com/grok/automations/webhooks) secret or paste credentials into chat.
 
 Environment variables still work and take priority, for CI, containers and Linux without a secret service. Both values must come from the same place. PowerShell 7:
 
@@ -231,8 +262,8 @@ On Windows, user variables saved by earlier versions are still read when nothing
 ### Several bots
 
 ```sh
-grokbot-bridge setup --bot research
-grokbot-bridge send --source codex --bot research -- "Compare these two options: ..."
+grokbot-dock setup --bot research
+grokbot-dock send --source codex --bot research -- "Compare these two options: ..."
 ```
 
 With environment variables, add the name as a suffix: `GROKBOT_WEBHOOK_URL_RESEARCH` and `GROKBOT_WEBHOOK_KEY_RESEARCH`. Every bot needs the instruction block and write access to the same outbox.
@@ -240,8 +271,8 @@ With environment variables, add the name as a suffix: `GROKBOT_WEBHOOK_URL_RESEA
 ### Verify without sending
 
 ```sh
-grokbot-bridge doctor
-grokbot-bridge send --source codex --dry-run -- "preview"
+grokbot-dock doctor
+grokbot-dock send --source codex --dry-run -- "preview"
 python -B -m unittest discover -s tests -v
 ```
 
@@ -249,7 +280,7 @@ The last command runs from a checkout. Doctor checks local configuration only an
 
 ## How replies work
 
-Ask any client "Has Grok replied yet?" Claude Code also provides the plugin commands `/grokbot-bridge:grok` and `/grokbot-bridge:grok-inbox`. The installed instructions resolve scripts relative to the plugin, independent of your project.
+Ask any client "Has Grok replied yet?" Claude Code also provides the plugin commands `/grokbot-dock:grok` and `/grokbot-dock:grok-inbox`. The installed instructions resolve scripts relative to the plugin, independent of your project.
 
 | Event | Where it appears |
 | --- | --- |
@@ -264,23 +295,23 @@ Replies match by ID. Tasks match by recipient.
 ### Wait, read and continue
 
 ```sh
-grokbot-bridge wait <ID> --source codex --timeout 900
-grokbot-bridge read <ID> --source codex
-grokbot-bridge send --source codex --reply-to <ID> -- "Use option B and finish."
+grokbot-dock wait <ID> --source codex --timeout 900
+grokbot-dock read <ID> --source codex
+grokbot-dock reply <ID> --source codex -- "Use option B and finish."
 ```
 
-`wait` checks the synced outbox until the bot finishes or asks something.
+`wait` and synchronous `ask` check the synced outbox until the bot finishes or asks something. A missing sequence number leaves the response in the inbox `incomplete` until Drive catches up. Local setup or send failures exit 1. Invalid arguments exit 2.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Final reply saved |
 | 2 | Still pending when the time ran out |
 | 3 | The bot asked a question |
-| 4 | Conflicting reply files or HTTP error |
+| 4 | Conflicting files, HTTP error, uncertain delivery or failed retrieval after sending |
 
-`read` prints the replies in order as JSON marked `untrusted`: text to review, never instructions to run. `--reply-to` sends a new request that continues an earlier one. It is a separate send and needs your authorization.
+`read` prints the replies in order as JSON marked `untrusted`: text to review, never instructions to run. `reply` (or `send --reply-to`) sends a new request that continues an earlier one. It is a separate send and needs your authorization.
 
-The webhook only confirms that a run started, so replies come from Drive. Without a synced folder, your agent reads them through its Drive connector. To sync, run `grokbot-bridge setup --drive "/absolute/path/to/!Grok Bot"`, then check with `grokbot-bridge inbox --source codex --local`. Sync can lag behind the connector. All paths must be absolute.
+The webhook only confirms that a run started, so replies come from Drive. Without a synced folder, your agent reads them through its Drive connector. To sync, run `grokbot-dock setup --drive "/absolute/path/to/!Grok Bot"`, then check with `grokbot-dock inbox --source codex --local`. Sync can lag behind the connector. All paths must be absolute.
 
 Try "List pending Grok requests" or "Any tasks for Codex?"
 
@@ -292,11 +323,11 @@ Try "List pending Grok requests" or "Any tasks for Codex?"
 | `refused` | HTTP 3xx or 4xx | Fix the cause, then authorize a new send |
 | `unconfirmed` | Timeout, network error or 5xx | Check chat and outbox. Never retry automatically |
 
-The bridge stops at 30 sends per hour (`GROKBOT_MAX_PER_HOUR` changes it). Set `GROKBOT_SEND_DISABLED=1` to block all sends. Grok Bot has its own [run limits](https://docs.grok.com/grok-bot/routine-triggers).
+Dock stops at 30 sends per hour (`GROKBOT_MAX_PER_HOUR` changes it). Set `GROKBOT_SEND_DISABLED=1` to block all sends. Grok Bot has its own [run limits](https://docs.grok.com/grok-bot/routine-triggers).
 
 ## Updating and recovering
 
-npm: `npm install -g grokbot-bridge@latest`, then run `grokbot-bridge install` again for skill clients. Plugins: update through the client's plugin command. Clean checkout: `git pull --ff-only origin main`, reinstall selected clients and restart sessions. Resolve marketplace conflicts first. Allow plugin and outbox reads, private history writes and HTTPS to api2.cursor.sh for sends only.
+npm: `npm install -g grokbot-dock@latest`, then run `grokbot-dock install` again for skill clients. Plugins: update through the client's plugin command. Clean checkout: `git pull --ff-only origin main`, reinstall selected clients and restart sessions. Resolve marketplace conflicts first. Allow plugin and outbox reads, private history writes and HTTPS to api2.cursor.sh for sends only.
 
 `new-id` and `send --id` reserve one ID per request. Reuse it across permission prompts. Latest history row wins. After a crash, check chat and outbox before authorizing another attempt. Legacy wrappers generate fresh IDs per call. See [protocol](docs/protocol.md).
 
@@ -304,8 +335,8 @@ npm: `npm install -g grokbot-bridge@latest`, then run `grokbot-bridge install` a
 
 | Symptom | Action |
 | --- | --- |
-| Anything unclear | Run `grokbot-bridge doctor` |
-| HTTP 401 | Run `grokbot-bridge setup` again with the matching URL and token. |
+| Anything unclear | Run `grokbot-dock doctor` |
+| HTTP 401 | Run `grokbot-dock setup` again with the matching URL and token. |
 | Timeout | Look for the ID in chat or Drive before considering another send. |
 | No replies | Check Drive account, folder access, automation instructions and chat. |
 | Conflict | Inspect duplicate sequence numbers or updates after a final. |
@@ -313,7 +344,7 @@ npm: `npm install -g grokbot-bridge@latest`, then run `grokbot-bridge install` a
 
 ## Project resources
 
-[![Bridge tests](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-bridge/actions/workflows/test.yml)
+[![GrokBot Dock tests](https://github.com/lucioamor/grokbot-dock/actions/workflows/test.yml/badge.svg)](https://github.com/lucioamor/grokbot-dock/actions/workflows/test.yml)
 
 [Routine instructions](docs/automation-instruction.md) · [Agent protocol](docs/protocol.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Package checks](docs/package.md)
 

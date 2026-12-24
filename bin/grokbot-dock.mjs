@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [action, ...args] = process.argv.slice(2);
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-const bridgeActions = ['setup', 'forget', 'doctor', 'send', 'wait', 'read', 'inbox', 'new-id', 'drive'];
+const bridgeActions = ['init', 'setup', 'forget', 'doctor', 'ask', 'reply', 'send', 'wait', 'read', 'list', 'last', 'watch', 'inbox', 'new-id', 'drive'];
 const scripts = { install: 'install_skills.py', mcp: 'mcp_server.py' };
 
 // The first interpreter that really is Python 3.11+. Windows may only have the `py` launcher,
@@ -22,19 +22,25 @@ function findPython() {
 }
 
 if (!action || ['help', '-h', '--help'].includes(action)) {
-  console.log(`Grok Bot Bridge ${version} • Python 3.11+
-  grokbot-bridge setup [--bot NAME] [--drive "ABSOLUTE/!Grok Bot"]
-  grokbot-bridge doctor
-  grokbot-bridge send --source my-agent --dry-run -- preview
-  grokbot-bridge send --source my-agent [--reply-to ID] [--bot NAME] -- "request"
-  grokbot-bridge wait ID --source my-agent [--timeout 600]
-  grokbot-bridge read ID --source my-agent
-  grokbot-bridge inbox --source my-agent --local
-  grokbot-bridge install grok-build antigravity devin hermes openclaw
-  grokbot-bridge install --client my-agent --skills-dir ABSOLUTE_DIRECTORY
-  grokbot-bridge mcp --source my-agent
-  grokbot-bridge forget [--bot NAME]
-  grokbot-bridge new-id
+  console.log(`GrokBot Dock ${version} • Python 3.11+
+  grokbot-dock init [--bot NAME]                 Guided setup
+  grokbot-dock setup [--bot NAME] [--drive "ABSOLUTE/!Grok Bot"]
+  grokbot-dock doctor
+  grokbot-dock ask [--source NAME] [--bot NAME] [--async] [--json] [--timeout 600] -- "request"
+  grokbot-dock ask --dry-run -- preview
+  grokbot-dock list [--open] [--json]
+  grokbot-dock last
+  grokbot-dock reply ID "answer"
+  grokbot-dock watch [ID] [--jsonl] [--timeout SECONDS]
+  grokbot-dock send [--source my-agent] [--reply-to ID] [--bot NAME] -- "request"
+  grokbot-dock wait ID [--source my-agent] [--timeout 600]
+  grokbot-dock read ID [--source my-agent]
+  grokbot-dock inbox [--source my-agent] --local
+  grokbot-dock install grok-build antigravity devin hermes openclaw
+  grokbot-dock install --client my-agent --skills-dir ABSOLUTE_DIRECTORY
+  grokbot-dock mcp [--source my-agent]
+  grokbot-dock forget [--bot NAME]
+  grokbot-dock new-id
 Use a permanent checkout or the GitHub marketplace for Codex and Claude Code plugins.
 No action runs without a subcommand. Use --help after a subcommand for details.`);
 } else if (['-v', '--version'].includes(action)) {

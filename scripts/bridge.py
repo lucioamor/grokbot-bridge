@@ -1,4 +1,4 @@
-"""Grok Bot Bridge. Python 3.11+ standard library only."""
+"""GrokBot Dock. Python 3.11+ standard library only."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
+import tempfile
 import time
 
 HOST = "api2.cursor.sh"
@@ -41,24 +42,32 @@ def valid_bot(value):
             and re.fullmatch(SOURCE, value) is not None)
 
 
+def valid_title(value):
+    return isinstance(value, str) and 0 < len(value.strip()) and len(value) <= 80 and value.isprintable()
+
+
 def resolve_source(value, root=None):
-    if value == "auto":
+    if value is None or value == "auto":
         # Installation identity, never executable availability or inherited session flags.
         root = root or Path(__file__).resolve().parents[1]
         marker = root / ".grokbot-bridge.json"
         if marker.is_file():
             value = json.loads(marker.read_text(encoding="utf-8"))["source"]
         else:
-            cache = Path("plugins/cache/grokbot-bridge/grokbot-bridge")
+            caches = [Path("plugins/cache") / name / name for name in ("grokbot-dock", "grokbot-bridge")]
             hints = set()
             for host, variable, default in (("codex", "CODEX_HOME", ".codex"),
                                             ("claude-code", "CLAUDE_CONFIG_DIR", ".claude")):
                 home = Path(os.environ.get(variable) or Path.home() / default)
-                if home.is_absolute() and root.parent == (home / cache).resolve():
+                if home.is_absolute() and any(root.parent == (home / cache).resolve() for cache in caches):
                     hints.add(host)
-            if len(hints) != 1:
+            if not hints and value is None:
+                path = history().with_name("source.json")
+                value = json.loads(path.read_text("utf-8"))["source"] if path.exists() else "cli"
+            elif len(hints) == 1:
+                value = hints.pop()
+            else:
                 raise ValueError
-            value = hints.pop()
     if not valid_source(value):
         raise ValueError
     return value
@@ -200,6 +209,8 @@ def operations():
                                            ("replyTo", ID), ("bot", SOURCE)):
                         if re.fullmatch(pattern, str(row.get(field))):
                             info[field] = row[field]
+                    if valid_title(row.get("title")):
+                        info["title"] = row["title"]
                     result[row["id"]] = info
             except (ValueError, RecursionError):
                 continue
@@ -238,6 +249,9 @@ def inbox(source, names, only=None):
             state = parts[-1][1]
             if len({p[0] for p in parts}) != len(parts) or any(p[1] == "final" for p in parts[:-1]):
                 state = "conflict"
+            elif parts[-1][0] != len(parts):
+                # Positive, distinct numbers must cover 01 through the last reply.
+                state = "incomplete"
         rows.append(dict(id=op, **info, state=state, replies=[p[2] for p in parts]))
     return {"tasks": sorted(tasks), "operations": rows}
 
@@ -290,11 +304,102 @@ def new_id():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ-") + secrets.token_hex(12)
 
 
-def send(source, command, files, dry_run=False, op=None, reply_to=None, bot=None):
+def suffix(op):
+    return op.split("Z-")[1]
+
+
+def known_ids(folder=None):
+    """IDs in local history plus those with replies in the synced outbox, if readable."""
+    found = set(operations())
+    try:
+        names = listing(folder or local_drive() / "outbox")
+    except (OSError, ValueError, KeyError, TypeError):
+        names = []
+    return found | {match[1] for match in map(REPLY.fullmatch, names) if match}
+
+
+def expand_id(value, folder=None):
+    """Accept a full ID, or the start of its random part when only one request matches."""
+    if re.fullmatch(ID, value):
+        return value
+    if not re.fullmatch(r"[0-9a-f]{4,32}", value):
+        raise ValueError
+    matches = [op for op in known_ids(folder) if suffix(op).startswith(value)]
+    if len(matches) != 1:
+        raise Blocked("Several requests match that short ID. Use the full ID." if matches
+                      else "No request matches that short ID.")
+    return matches[0]
+
+
+def write_state(path, value):
+    """Replace a private per-user file in one step, so a crash never leaves half of it."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False, encoding="utf-8") as temp:
+        json.dump(value, temp)
+    try:
+        os.replace(temp.name, path)
+    except OSError:
+        os.unlink(temp.name)
+        raise
+
+
+def cursor(path):
+    try:
+        return set(json.loads(path.read_text(encoding="utf-8"))["seen"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()  # Reporting a reply twice is safer than never reporting it.
+
+
+def watch(source, folder, emit, op=None, timeout=None, interval=10):
+    """Report each new reply or task once per source. Metadata only. Never sends."""
+    path = history().with_name(f"cursor-{source}.json")
+    deadline = None if timeout is None else time.monotonic() + max(0, timeout)
+    interval = max(2, min(interval, 60))
+    names, failing = listing(folder), False
+    while True:
+        view, seen, fresh = inbox(source, names, op), cursor(path), []
+        for row in reversed(view["operations"]):
+            numbers = {int(REPLY.fullmatch(name)[2]) for name in row["replies"]}
+            for name in row["replies"]:
+                if name in seen:
+                    continue
+                match = REPLY.fullmatch(name)
+                event = dict(event="reply", id=row["id"], sequence=int(match[2]), kind=match[3],
+                             state=row["state"], name=name)
+                if row["state"] == "incomplete":
+                    # Sequence numbers come from filenames, so cap what one can make us list.
+                    last = min(max(numbers), 1000)
+                    event["missing"] = [n for n in range(1, last) if n not in numbers][:20]
+                fresh.append(event)
+        if not op:
+            fresh += [dict(event="task", name=name) for name in view["tasks"] if name not in seen]
+        for event in fresh:
+            emit(event)
+        if fresh:
+            # Saved after reporting: an interruption repeats events instead of losing them.
+            write_state(path, {"seen": sorted(cursor(path) | {event["name"] for event in fresh})})
+        if op and view["operations"] and view["operations"][0]["state"] in WAIT_EXIT:
+            return WAIT_EXIT[view["operations"][0]["state"]]
+        remaining = interval if deadline is None else deadline - time.monotonic()
+        if remaining <= 0:
+            return 2 if op else 0
+        time.sleep(min(interval, remaining))
+        try:
+            names, failing = listing(folder), False
+        except OSError:
+            if not failing:
+                print("Outbox unavailable. Still watching.", file=sys.stderr, flush=True)
+            names, failing = [], True
+
+
+def submit(source, command, files, dry_run, op, reply_to, bot, on_reserved, title=None):
+    """Reserve before the sole POST. Never retry, even if delivery is ambiguous."""
     for value in (op, reply_to):
         if value is not None and not re.fullmatch(ID, value):
             raise ValueError
     if bot is not None and not valid_bot(bot):
+        raise ValueError
+    if source is None or title is not None and not valid_title(title):
         raise ValueError
     source = resolve_source(source)
     if not command.strip() or any(not re.fullmatch(
@@ -307,13 +412,11 @@ def send(source, command, files, dry_run=False, op=None, reply_to=None, bot=None
         preview = dict(source=source, files=len(files), dryRun=True, **extra)
         if bot:
             preview["bot"] = bot
-        print(json.dumps(preview))
-        return 0
+        return preview
     if os.environ.get("GROKBOT_SEND_DISABLED"):
-        print("Sending is disabled by GROKBOT_SEND_DISABLED. No request sent.", file=sys.stderr)
-        return 1
+        raise Blocked("Sending is disabled by GROKBOT_SEND_DISABLED. No request sent.")
     path, key = credentials(bot)
-    if any(key in value or path in value for value in [command, *files]):
+    if any(key in value or path in value for value in [command, *files, title or ""]):
         raise ValueError
     now = datetime.now(timezone.utc)
     op = op or new_id()
@@ -321,34 +424,87 @@ def send(source, command, files, dry_run=False, op=None, reply_to=None, bot=None
     body = json.dumps(dict(**meta, command=command, files=files), ensure_ascii=False).encode()
     if bot:
         meta["bot"] = bot
+    if title:
+        meta["title"] = title  # Local label. It never leaves this computer.
     # Persist unknown before POST, even if the process is killed during delivery.
     try:
         record(meta, None, reserve=True)
-    except Blocked as error:
-        print(error, file=sys.stderr)
-        return 1
     except ValueError:
-        print("ID unavailable. Check history. No request sent.", file=sys.stderr)
-        return 1
-    print("ID", op, flush=True)
+        raise Blocked("ID unavailable. Check history. No request sent.") from None
+    if on_reserved:
+        on_reserved(op)
     conn = http.client.HTTPSConnection(HOST, timeout=30)
     try:
         conn.request("POST", path, body, {"Authorization": "Bearer " + key,
                      "Content-Type": "application/json; charset=utf-8"})
         status = conn.getresponse().status
     except (OSError, http.client.HTTPException):
-        print("RESULT unconfirmed", flush=True)
-        print("Delivery unknown. Check chat and outbox. Do not retry.", file=sys.stderr)
-        return 1
+        status = None
     finally:
         conn.close()
+    result = dict(id=op, source=source, http=status, delivery=delivery(status))
+    if status is not None:
+        try:
+            record(meta, status)
+        except OSError:
+            result["warning"] = "History unavailable. Keep the ID. Do not retry automatically."
+    return result
+
+
+def send(source, command, files, dry_run=False, op=None, reply_to=None, bot=None, title=None):
     try:
-        record(meta, status)
-    except OSError:
-        print("History unavailable. Keep the ID. Do not retry automatically.", file=sys.stderr)
-    print("HTTP", status, flush=True)
-    print("RESULT", delivery(status), flush=True)
-    return 0 if status and 200 <= status < 300 else 1
+        result = submit(source, command, files, dry_run, op, reply_to, bot,
+                        lambda ident: print("ID", ident, flush=True), title)
+    except Blocked as error:
+        print(error, file=sys.stderr)
+        return 1
+    if dry_run:
+        print(json.dumps(result))
+        return 0
+    if "warning" in result:
+        print(result["warning"], file=sys.stderr)
+    if result["http"] is not None:
+        print("HTTP", result["http"], flush=True)
+    print("RESULT", result["delivery"], flush=True)
+    if result["delivery"] == "unconfirmed":
+        print("Delivery unknown. Check chat and outbox. Do not retry.", file=sys.stderr)
+    return 0 if result["delivery"] == "delivered" else 1
+
+
+def ask(source, command, files, *, dry_run=False, op=None, reply_to=None, bot=None,
+        background=False, timeout=600, interval=10, on_reserved=None, title=None):
+    if not dry_run and not background:
+        try:
+            folder = local_drive() / "outbox"
+            listing(folder)
+        except (OSError, ValueError, KeyError, TypeError):
+            raise Blocked("No readable outbox. Run setup --drive or use --async. No request sent.") from None
+    result = submit(source, command, files, dry_run, op, reply_to, bot, on_reserved, title)
+    if dry_run:
+        return result, 0
+    result.update(state="pending", text=None, untrusted=True)
+    if result["delivery"] != "delivered":
+        result.update(state=result["delivery"], warning="Check delivery. Do not retry automatically.")
+        return result, 4
+    if background:
+        return result, 0
+    op = result["id"]
+    try:
+        row, code = wait(source, folder, op, timeout, interval)
+        result["state"] = row["state"]
+        if code == 2:
+            result["timedOut"] = True
+        elif code in (0, 3):
+            answer = read(source, folder, op)
+            if (answer["state"] != row["state"] or not answer["replies"]
+                    or answer["replies"][-1]["name"] != row["replies"][-1]):
+                raise OSError
+            last = answer["replies"][-1]
+            result.update(text=last["text"], truncated=last["truncated"])
+        return result, code
+    except (OSError, ValueError, KeyError, TypeError):
+        result.update(state="read-error", warning="Check Drive and read this ID again. Do not resend.")
+        return result, 4
 
 
 def doctor(bot=None):
@@ -360,7 +516,7 @@ def doctor(bot=None):
         print(f"ok    webhook credentials ({origin})")
     except (ValueError, OSError):
         failed = True
-        print("FAIL  webhook credentials. Next: run `grokbot-bridge setup` "
+        print("FAIL  webhook credentials. Next: run `grokbot-dock setup` "
               "(or `bridge.py setup`) in your own terminal.")
     try:
         entries = len(operations())
@@ -390,9 +546,22 @@ def save_drive(folder):
     root = Path(folder).expanduser()
     if not root.is_absolute() or root.name != "!Grok Bot" or not (root / "outbox").is_dir():
         raise Blocked("The Drive path must be an absolute '!Grok Bot' folder that has 'outbox'.")
-    path = history().with_name("drive.json")
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.write_text(json.dumps({"root": str(root)}), encoding="utf-8")
+    write_state(history().with_name("drive.json"), {"root": str(root)})
+
+
+def interactive():
+    # On Windows, stdin redirected from NUL still claims to be a terminal. Check both ends.
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def save_credentials(store, bot, ask):
+    url = ask("Webhook URL: ").strip()
+    key = ask("Webhook key (without 'Bearer'): ").strip()
+    try:
+        check_pair(url, key)
+    except ValueError:
+        raise Blocked("That URL or key is not a Grok Bot routine webhook. Nothing saved.") from None
+    store.save(bot or "default", {"url": url, "key": key})
 
 
 def setup(bot=None, drive=None, ask=getpass.getpass):
@@ -403,23 +572,110 @@ def setup(bot=None, drive=None, ask=getpass.getpass):
         save_drive(drive)
         print("Synced Drive folder saved.")
         return doctor(bot)
-    if ask is getpass.getpass and not sys.stdin.isatty():
+    if ask is getpass.getpass and not interactive():
         raise Blocked("Run setup yourself in an interactive terminal. "
                       "Never paste the webhook key into an agent chat.")
     store = vault()
     if not store.available():
         raise Blocked("No OS secret store here. Set GROKBOT_WEBHOOK_URL and "
                       "GROKBOT_WEBHOOK_KEY in your environment instead.")
-    url = ask("Webhook URL: ").strip()
-    key = ask("Webhook key (without 'Bearer'): ").strip()
-    try:
-        check_pair(url, key)
-    except ValueError:
-        raise Blocked("That URL or key is not a Grok Bot routine webhook. Nothing saved.") from None
-    store.save(bot or "default", {"url": url, "key": key})
+    save_credentials(store, bot, ask)
     print("Saved to the OS secret store. Next: merge docs/automation-instruction.md "
           "into your Grok Bot routine.")
     return doctor(bot)
+
+
+def drive_candidates(home=None, windows=os.name == "nt"):
+    """Usual places where Google Drive for desktop puts the folder. Only suggestions."""
+    home = home or Path.home()
+    roots = [home / "Google Drive", *sorted((home / "Library/CloudStorage").glob("GoogleDrive-*"))]
+    if windows:
+        roots.append(Path("G:/"))
+    return [path for root in roots for base in (root, root / "My Drive", root / "Meu Drive")
+            if ((path := base / "!Grok Bot") / "outbox").is_dir()]
+
+
+def init(bot=None, say=input, secret=getpass.getpass):
+    """Guided setup. Each step checks what is already done, so it can be run again."""
+    if bot is not None and not valid_bot(bot):
+        raise ValueError
+    if say is input and not interactive():
+        raise Blocked("Run init yourself in an interactive terminal. Agents can run doctor.")
+
+    def yes(question):
+        return say(question + " [y/N] ").strip().lower() in ("y", "yes", "s", "sim")
+
+    print("1/4 Webhook")
+    url, key, origin = find_credentials(bot)
+    try:
+        check_pair(url, key)
+        ready = True
+    except ValueError:
+        ready = False
+    if origin == "environment":
+        # These override the secret store, so saving there would change nothing.
+        if not ready:
+            raise Blocked("The webhook environment variables are invalid. Fix or unset them, then run init again.")
+        print("Using the webhook environment variables.")
+    elif not ready or yes("Credentials found. Replace them?"):
+        store = vault()
+        if not store.available():
+            raise Blocked("No OS secret store here. Set GROKBOT_WEBHOOK_URL and "
+                          "GROKBOT_WEBHOOK_KEY in your environment, then run init again.")
+        save_credentials(store, bot, secret)
+    print("2/4 Synced Drive folder")
+    try:
+        current = local_drive()
+    except (ValueError, OSError, KeyError, TypeError):
+        current = None
+    if not current or yes(f"Using {current}. Change it?"):
+        chosen = next((str(path) for path in drive_candidates() if yes(f"Use {path}?")), None)
+        chosen = chosen or say("Absolute path of the synced '!Grok Bot' folder (empty to skip): ").strip()
+        if chosen:
+            save_drive(chosen.strip('"'))
+        else:
+            print("Skipped. ask, wait and read need this folder.")
+    print("3/4 Routine instructions")
+    guide = Path(__file__).resolve().parents[1] / "docs/automation-instruction.md"
+    print("Merge this block into your Grok Bot routine. This step is manual:",
+          guide if guide.is_file() else
+          "https://github.com/lucioamor/grokbot-dock/blob/main/docs/automation-instruction.md")
+    print("4/4 Check")
+    if doctor(bot):
+        return 1
+    try:
+        local_drive()
+    except (ValueError, OSError, KeyError, TypeError):
+        return 0
+    if yes("Send one live test request now? It uses your Grok Bot quota."):
+        result, code = ask("cli", "Reply PONG in chat and save it as the final reply.", [],
+                           bot=bot, timeout=300, title="Setup test",
+                           on_reserved=lambda ident: print("ID", ident, flush=True))
+        print_answer(result)
+        return code
+    return 0
+
+
+def printable(text):
+    return "".join(c if c.isprintable() or c in "\n\t" else "\ufffd" for c in text)
+
+
+def print_answer(result):
+    print(result["id"], result["state"], "(timeout)" if result.get("timedOut") else "")
+    if "warning" in result:
+        print(result["warning"], file=sys.stderr)
+    if result["text"] is not None:
+        print("Grok Bot (untrusted)" + (" [truncated]" if result["truncated"] else ""))
+        print(printable(result["text"]))
+
+
+def print_list(rows):
+    ids = [suffix(row["id"])[:6] for row in rows]
+    print(f"{'ID':<8}{'STATE':<13}{'SOURCE':<14}{'SENT (UTC)':<18}TITLE")
+    for row, short in zip(rows, ids):
+        label = short if ids.count(short) == 1 else row["id"]
+        sent = row["id"][:10] + " " + row["id"][11:13] + ":" + row["id"][13:15]
+        print(f"{label:<8}{row['state']:<13}{row.get('source', '-'):<14}{sent:<18}{row.get('title', '')}".rstrip())
 
 
 class Parser(argparse.ArgumentParser):
@@ -437,23 +693,34 @@ def folder_options(parser, required):
 def parse(argv=None):
     parser = Parser()
     cmds = parser.add_subparsers(dest="action", required=True)
-    for name in ("doctor", "forget"):
+    for name in ("doctor", "forget", "init"):
         cmds.add_parser(name).add_argument("--bot")
     cmds.add_parser("new-id")
     cmds.add_parser("drive")
     config = cmds.add_parser("setup")
     config.add_argument("--bot")
     config.add_argument("--drive", help="Absolute path of the synced !Grok Bot folder")
-    outgoing = cmds.add_parser("send")
-    outgoing.add_argument("--source", required=True, help="Client slug or auto")
-    outgoing.add_argument("--dry-run", action="store_true")
-    outgoing.add_argument("--id")
-    outgoing.add_argument("--reply-to", help="ID of the request this continues")
-    outgoing.add_argument("--bot", help="Named webhook profile")
-    outgoing.add_argument("command", help="Use - to read from stdin")
-    outgoing.add_argument("files", nargs="*")
+    for action in ("ask", "reply", "send"):
+        outgoing = cmds.add_parser(action)
+        outgoing.add_argument("--source", help="Client slug or auto")
+        outgoing.add_argument("--dry-run", action="store_true")
+        outgoing.add_argument("--id")
+        if action != "reply":
+            outgoing.add_argument("--reply-to", help="ID of the request this continues")
+        outgoing.add_argument("--title", help="Label kept only in local history (80 characters)")
+        outgoing.add_argument("--bot", help="Named webhook profile")
+        if action != "send":
+            outgoing.add_argument("--async", dest="background", action="store_true",
+                                  help="Return immediately after submission")
+            outgoing.add_argument("--json", action="store_true", help="Print one JSON object")
+            outgoing.add_argument("--timeout", type=int, default=600, help="Wait seconds (0-3600)")
+            outgoing.add_argument("--interval", type=int, default=10, help="Poll seconds (2-60)")
+        if action == "reply":
+            outgoing.add_argument("reply_to", metavar="ID", help="Request to continue")
+        outgoing.add_argument("command", help="Use - to read from stdin")
+        outgoing.add_argument("files", nargs="*")
     incoming = cmds.add_parser("inbox")
-    incoming.add_argument("--source", required=True, help="Client slug or auto")
+    incoming.add_argument("--source", help="Client slug or auto")
     incoming.add_argument("--id")
     group = folder_options(incoming, True)
     group.add_argument("--json", action="store_true", help="JSON filename array on stdin")
@@ -461,18 +728,39 @@ def parse(argv=None):
     for name in ("wait", "read"):
         command = cmds.add_parser(name)
         command.add_argument("id")
-        command.add_argument("--source", required=True, help="Client slug or auto")
+        command.add_argument("--source", help="Client slug or auto")
         folder_options(command, False)
         if name == "wait":
             command.add_argument("--timeout", type=int, default=600)
             command.add_argument("--interval", type=int, default=10)
+    listed = cmds.add_parser("list")
+    listed.add_argument("--open", action="store_true", help="Hide requests with a final reply")
+    listed.add_argument("--limit", type=int, default=20)
+    cmds.add_parser("last")
+    watched = cmds.add_parser("watch")
+    watched.add_argument("id", nargs="?")
+    watched.add_argument("--timeout", type=int, help="Seconds. Default: until interrupted")
+    watched.add_argument("--interval", type=int, default=10)
+    watched.add_argument("--jsonl", action="store_true", help="One JSON event per line")
+    for command in (listed, cmds.choices["last"], watched):
+        command.add_argument("--source", help="Client slug or auto")
+        folder_options(command, False)
+    for name in ("list", "last"):
+        cmds.choices[name].add_argument("--json", action="store_true")
     return parser, parser.parse_args(argv)
 
 
 def main(argv=None):
     parser, args = parse(argv)
-    if args.action in ("send", "inbox", "wait", "read"):
+    folder = getattr(args, "directory", None)
+    if args.action in ("wait", "read", "watch") and args.id:
+        args.id = expand_id(args.id, folder)
+    if getattr(args, "reply_to", None):
+        args.reply_to = expand_id(args.reply_to)
+    if args.action in ("ask", "reply", "send", "inbox", "wait", "read", "list", "last", "watch"):
         try:
+            if args.source is None and args.action in ("read", "wait"):
+                args.source = operations().get(args.id, {}).get("source")
             args.source = resolve_source(args.source)
         except (ValueError, OSError, KeyError, TypeError):
             parser.exit(2, "Unknown or invalid client. Pass an explicit --source slug.\n")
@@ -484,17 +772,81 @@ def main(argv=None):
         return doctor(args.bot)
     elif args.action == "setup":
         return setup(args.bot, args.drive)
+    elif args.action == "init":
+        return init(args.bot)
     elif args.action == "forget":
         if args.bot is not None and not valid_bot(args.bot):
             raise ValueError
         removed = vault().delete(args.bot or "default")
         print("Removed from the OS secret store." if removed else "Nothing stored.")
+    elif args.action in ("list", "last"):
+        try:
+            names = listing(folder or local_drive() / "outbox")
+        except (OSError, ValueError, KeyError, TypeError):
+            if folder or args.action == "last":
+                raise Blocked("No readable outbox. Run setup --drive or check the folder.") from None
+            names = []
+            print("No synced outbox. Showing local history only, without replies.", file=sys.stderr)
+        rows = inbox(args.source, names)["operations"]
+        if args.action == "list":
+            rows = [row for row in rows if not args.open or row["state"] != "final"][:max(0, args.limit)]
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            else:
+                print_list(rows)
+            return 0
+        if not rows:
+            raise Blocked("No requests yet.")
+        answer = read(args.source, folder or local_drive() / "outbox", rows[0]["id"])
+        if args.json:
+            print(json.dumps(answer, indent=2))
+        else:
+            latest = answer["replies"][-1] if answer["replies"] else {"text": None}
+            print_answer(dict(latest, id=answer["id"], state=answer["state"]))
+        return WAIT_EXIT.get(answer["state"], 2)
+    elif args.action == "watch":
+        def emit(event):
+            if args.jsonl:
+                line = json.dumps(event)
+            elif event["event"] == "task":
+                line = "task   " + event["name"]
+            else:
+                line = f"reply  {event['id']}  {event['kind']}  {event['state']}"
+                if event.get("missing"):
+                    line += "  missing " + ", ".join(f"r{n:02}" for n in event["missing"])
+            print(line, flush=True)
+        try:
+            return watch(args.source, folder or local_drive() / "outbox", emit, args.id,
+                         args.timeout, args.interval)
+        except KeyboardInterrupt:
+            return 130
+    elif args.action in ("ask", "reply"):
+        if args.action == "reply" and args.bot is None:
+            # Continue with the bot that has the context.
+            args.bot = operations().get(args.reply_to, {}).get("bot")
+        command = sys.stdin.read() if args.command == "-" else args.command
+        try:
+            result, code = ask(args.source, command, args.files, dry_run=args.dry_run, op=args.id,
+                               reply_to=args.reply_to, bot=args.bot, background=args.background,
+                               timeout=args.timeout, interval=args.interval, title=args.title,
+                               on_reserved=lambda ident: print("ID", ident, file=sys.stderr, flush=True))
+        except (Blocked, ValueError, OSError, KeyError, TypeError) as error:
+            if not args.json:
+                raise
+            message = str(error) if isinstance(error, Blocked) else "Check input, credentials and history."
+            print(json.dumps({"state": "error", "error": message}))
+            return 1
+        if args.json or args.dry_run:
+            print(json.dumps(result))
+        else:
+            print_answer(result)
+        return code
     elif args.action == "send":
         command = sys.stdin.read() if args.command == "-" else args.command
         return send(args.source, command, args.files, args.dry_run, args.id,
-                    args.reply_to, args.bot)
+                    args.reply_to, args.bot, args.title)
     elif args.action in ("wait", "read"):
-        folder = args.directory or local_drive() / "outbox"
+        folder = folder or local_drive() / "outbox"
         if args.action == "read":
             print(json.dumps(read(args.source, folder, args.id), indent=2))
         else:

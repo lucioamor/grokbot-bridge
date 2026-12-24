@@ -12,16 +12,16 @@
   <rect width="760" height="250" rx="10" fill="#0f172a"/>
   <text class="dim" x="20" y="28">Illustration (example output)</text>
   <g>
-    <text x="20" y="62"><tspan class="p">claude&gt;</tspan> grokbot-bridge send --source claude-code -- "Review my plan"</text>
+    <text x="20" y="62"><tspan class="p">claude&gt;</tspan> grokbot-dock send --source claude-code -- "Review my plan"</text>
     <text x="20" y="84">ID 2026-01-15T120000Z-4f1a9c2e7b30d5a1c8e64b09</text>
     <text class="ok" x="20" y="106">RESULT delivered</text>
   </g>
   <g class="b">
-    <text x="20" y="140"><tspan class="p">codex&gt;</tspan> grokbot-bridge wait 2026-01-15T120000Z-4f1a... --source codex</text>
+    <text x="20" y="140"><tspan class="p">codex&gt;</tspan> grokbot-dock wait 2026-01-15T120000Z-4f1a... --source codex</text>
     <text class="ok" x="20" y="162">"state": "final"</text>
   </g>
   <g class="c">
-    <text x="20" y="196"><tspan class="p">codex&gt;</tspan> grokbot-bridge read 2026-01-15T120000Z-4f1a... --source codex</text>
+    <text x="20" y="196"><tspan class="p">codex&gt;</tspan> grokbot-dock read 2026-01-15T120000Z-4f1a... --source codex</text>
     <text class="dim" x="20" y="218">"untrusted": true, "replies": [ "1. The rollback step is missing ..." ]</text>
   </g>
 </svg>

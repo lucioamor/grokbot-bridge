@@ -1,10 +1,10 @@
 {
-  "name": "grokbot-bridge",
-  "version": "0.6.0",
+  "name": "grokbot-dock",
+  "version": "0.7.0",
   "description": "Delegate to Grok Bot and check replies in Google Drive.",
   "skills": "./skills/",
   "interface": {
-    "displayName": "Grok Bot Bridge",
+    "displayName": "GrokBot Dock",
     "shortDescription": "Send work to Grok Bot and read replies on demand.",
     "category": "Productivity"
   }

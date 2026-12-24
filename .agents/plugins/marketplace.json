@@ -1,11 +1,11 @@
 {
-  "name": "grokbot-bridge",
+  "name": "grokbot-dock",
   "interface": {
-    "displayName": "Grok Bot Bridge"
+    "displayName": "GrokBot Dock"
   },
   "plugins": [
     {
-      "name": "grokbot-bridge",
+      "name": "grokbot-dock",
       "source": {
         "source": "local",
         "path": "./"

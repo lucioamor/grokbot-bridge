@@ -1,4 +1,4 @@
-name: Bridge tests
+name: GrokBot Dock tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest, macos-latest]
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
@@ -46,7 +46,7 @@ jobs:
           if ($LASTEXITCODE -or !$pack.filename) { throw 'Package build failed' }
           Set-Location $env:RUNNER_TEMP
           $spec = '--package=' + (Join-Path $env:RUNNER_TEMP $pack.filename)
-          npx --offline --yes --ignore-scripts $spec grokbot-bridge install --client ci-agent --skills-dir "$env:RUNNER_TEMP/skills"
+          npx --offline --yes --ignore-scripts $spec grokbot-dock install --client ci-agent --skills-dir "$env:RUNNER_TEMP/skills"
           if ($LASTEXITCODE) { throw 'Local npx installation failed' }
-          $result = python -I "$env:RUNNER_TEMP/skills/grokbot/scripts/bridge.py" send --source auto --dry-run -- preview | ConvertFrom-Json
+          $result = python -I "$env:RUNNER_TEMP/skills/grokbot/scripts/bridge.py" ask --dry-run -- preview | ConvertFrom-Json
           if (!$result.dryRun -or $result.source -ne 'ci-agent') { throw 'Package routing failed' }

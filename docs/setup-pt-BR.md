@@ -1,4 +1,4 @@
-# Grok Bot Bridge conversation guide
+# GrokBot Dock conversation guide
 
 [English](#english) · [Português](#português)
 
@@ -8,10 +8,10 @@ Use any supported client. Bring a [Grok Bot routine with a webhook trigger](http
 
 One skill serves all clients. For Hermes or OpenClaw, specify the intended profile. On a shared machine ask “Show the target skill directory and who can use it before installing.” See [custom client setup](../README.md#add-a-client).
 
-### 1. Ask your agent to install the bridge
+### 1. Ask your agent to install GrokBot Dock
 
 ```text
-Install https://github.com/lucioamor/grokbot-bridge for my local clients.
+Install https://github.com/lucioamor/grokbot-dock for my local clients.
 Follow README.md and SECURITY.md. Verify the checkout or clone outside
 this project. Preserve local changes. Check Drive access and credentials
 privately. Never request or reveal secrets in chat, call the webhook, upload files
@@ -25,7 +25,7 @@ Report results and blockers.
 | --- | --- |
 | Google Drive | Create or reuse a private `!Grok Bot` folder with two direct subfolders, `uploads` and `outbox`. |
 | Grok Bot routine | Enable the webhook, give the bot access to read uploads and write replies, merge the [instruction block](automation-instruction.md) into the existing rules and save. |
-| Credentials | Run `grokbot-bridge setup` in your own terminal, or set `GROKBOT_WEBHOOK_URL` and `GROKBOT_WEBHOOK_KEY` privately using the [masked prompts](../README.md#credentials). Enter the token without the Bearer prefix. |
+| Credentials | Run `grokbot-dock setup` in your own terminal, or set `GROKBOT_WEBHOOK_URL` and `GROKBOT_WEBHOOK_KEY` privately using the [masked prompts](../README.md#credentials). Enter the token without the Bearer prefix. |
 | Each client | Connect the correct Drive account or ask your agent to configure [local sync](../README.md#how-replies-work) for reading. Attachments require a connector that can upload and return a private link. |
 
 Windows user variables persist across sessions. The terminal examples in the README apply only to that session and processes started from it. Keep the checkout in place.
@@ -34,7 +34,7 @@ Windows user variables persist across sessions. The terminal examples in the REA
 
 Start a new session in a different folder and ask each client the same question.
 
-> Is Grok Bot Bridge enabled? Check Drive for replies and tasks for me. Do not send anything or execute tasks.
+> Is GrokBot Dock enabled? Check Drive for replies and tasks for me. Do not send anything or execute tasks.
 
 An empty inbox is normal on first use. If access fails, ask which account, folder or permission is missing. Offline checks cannot confirm webhook delivery.
 
@@ -63,11 +63,11 @@ You can also ask Grok Bot directly in its chat.
 
 > Leave a task for Codex in the outbox with the goal, constraints and expected result. Do not execute the task.
 
-Then ask Codex what arrived. Checks happen on demand. The bridge shares operation metadata and replies without copying private chat transcripts.
+Then ask Codex what arrived. Checks happen on demand. GrokBot Dock shares operation metadata and replies without copying private chat transcripts.
 
 ### Troubleshoot by chat
 
-> Diagnose the bridge without sending anything. Check the installed version, marketplace, skill path, shared history, Drive account and outbox access. Preserve files and permissions. Keep credentials private.
+> Diagnose GrokBot Dock without sending anything. Check the installed version, marketplace, skill path, shared history, Drive account and outbox access. Preserve files and permissions. Keep credentials private.
 
 [Manual setup](../README.md#setup) · [Agent protocol](protocol.md) · [Security](../SECURITY.md)
 
@@ -75,7 +75,7 @@ Then ask Codex what arrived. Checks happen on demand. The bridge shares operatio
 
 ## Português
 
-**Como instalar e usar o Grok Bot Bridge por conversa**
+**Como instalar e usar o GrokBot Dock por conversa**
 
 Use qualquer cliente compatível. Tenha uma [rotina do Grok Bot com gatilho de webhook](https://docs.grok.com/grok-bot/routine-triggers) e acesso privado ao Drive.
 
@@ -86,26 +86,27 @@ Todos usam a mesma skill. Para Hermes ou OpenClaw, indique o perfil. Em máquina
 Requer Node.js 20+, Python 3.11+ e uma rotina do Grok Bot com webhook.
 
 ```sh
-npm install -g grokbot-bridge
-grokbot-bridge setup
-grokbot-bridge setup --drive "/caminho/absoluto/!Grok Bot"
-grokbot-bridge doctor
+npm install -g grokbot-dock
+grokbot-dock setup
+grokbot-dock setup --drive "/caminho/absoluto/!Grok Bot"
+grokbot-dock doctor
 ```
 
 Rode o `setup` você mesmo no terminal: a URL e a chave são digitadas sem aparecer na tela e vão para o cofre do sistema. O passo com `--drive` só vale para pasta do Drive sincronizada. Depois, incorpore o [bloco de instruções](automation-instruction.md) à rotina.
 
 ```sh
-grokbot-bridge send --source claude-code -- "Liste os três maiores riscos deste plano: ..."
-grokbot-bridge wait <ID> --source claude-code
-grokbot-bridge read <ID> --source claude-code
+npx grokbot-dock ask --dry-run -- "Prévia sem envio"
+npx grokbot-dock ask "Liste os três maiores riscos deste plano: ..."
 ```
 
-`wait` termina com 0 (resposta final), 2 (ainda pendente), 3 (o bot fez uma pergunta) ou 4 (conflito ou erro). Para continuar um pedido, use `send --reply-to <ID>`. Se preferir instalar conversando com o agente, siga os passos abaixo.
+O comando `ask` envia uma vez e aguarda até 600 segundos na pasta sincronizada. Use `--json` para automação ou `--async` para receber o ID sem aguardar. Se o prazo acabar, retome com `grokbot-dock wait <ID>` e `grokbot-dock read <ID>`. Repetir a pergunta gera um novo envio. Sem origem explícita, o Dock usa a instalação, o arquivo opcional `source.json` ao lado do histórico ou `cli`.
+
+`wait` termina com 0 (resposta final), 2 (ainda pendente), 3 (o bot fez uma pergunta) ou 4 (conflito ou erro). Para continuar um pedido, use `reply <ID> "texto"`, que faz um novo envio. `list`, `last` e `watch` mostram a caixa de entrada sem enviar nada, e `init` guia a configuração. Se preferir instalar conversando com o agente, siga os passos abaixo.
 
 ## 1. Cole esta mensagem no agente
 
 ```text
-Instale https://github.com/lucioamor/grokbot-bridge nos meus clientes locais.
+Instale https://github.com/lucioamor/grokbot-dock nos meus clientes locais.
 Siga README.md e SECURITY.md. Verifique o repositório ou clone fora deste
 projeto. Preserve alterações locais. Confira o Drive e as credenciais em
 privado. Não peça nem revele segredos no chat, acione o webhook, envie arquivos ou
@@ -119,7 +120,7 @@ pasta. Relate resultados e bloqueios.
 | --- | --- |
 | Google Drive | Na conta escolhida, crie ou reutilize a pasta privada `!Grok Bot` com as subpastas `uploads` e `outbox`. |
 | Rotina do Grok Bot | Habilite o webhook, permita que o bot leia anexos e grave respostas e incorpore o [bloco de instruções](automation-instruction.md) às regras existentes. Salve a automação. |
-| Credenciais | Rode `grokbot-bridge setup` no seu terminal, ou configure `GROKBOT_WEBHOOK_URL` e `GROKBOT_WEBHOOK_KEY` em privado. Use só o token, sem o prefixo Bearer. Veja os [comandos com entrada oculta](../README.md#credentials). |
+| Credenciais | Rode `grokbot-dock setup` no seu terminal, ou configure `GROKBOT_WEBHOOK_URL` e `GROKBOT_WEBHOOK_KEY` em privado. Use só o token, sem o prefixo Bearer. Veja os [comandos com entrada oculta](../README.md#credentials). |
 | Cada cliente | Conecte a conta correta do Drive em cada cliente. Para receber por uma pasta sincronizada, peça ao agente que configure o [drive.json privado](../README.md#how-replies-work). Para enviar anexos, o conector precisa conseguir fazer upload e devolver um link privado. |
 
 No Windows, as variáveis do usuário funcionam entre sessões. Os exemplos de terminal do README valem apenas para aquela sessão e os processos iniciados nela. Mantenha o repositório no local da instalação.
@@ -128,7 +129,7 @@ No Windows, as variáveis do usuário funcionam entre sessões. Os exemplos de t
 
 Abra uma sessão nova em outra pasta e diga a cada cliente:
 
-> Confira se a extensão Grok Bot Bridge está ativa. Veja se há respostas ou tarefas para mim no Drive. Não envie nada e não execute tarefas.
+> Confira se a extensão GrokBot Dock está ativa. Veja se há respostas ou tarefas para mim no Drive. Não envie nada e não execute tarefas.
 
 Uma caixa vazia é normal no primeiro uso. Se o agente não tiver acesso, peça que identifique a conta, a pasta ou a permissão que falta. O diagnóstico local não confirma que o webhook aceita chamadas.
 
