@@ -2,6 +2,7 @@
 
 ## 0.7.0
 
+- Published on npm as [`grokbot-dock`](https://www.npmjs.com/package/grokbot-dock). Start with `npx grokbot-dock init`. npm runs the published release, so you do not need to download or clone the repository. Update with `npm install -g grokbot-dock@latest`.
 - Renamed the CLI, npm package and native plugins to GrokBot Dock (`grokbot-dock`). Existing vault keys, history, Drive settings and managed skills remain compatible.
 - Added `ask` and MCP `grokbot_ask` for one submission with bounded waiting, reply text and a resumable ID. CLI options include `--async`, `--json`, `--timeout`, `--bot` and `--dry-run`.
 - Made source selection optional. Explicit `--source auto` still requires a known installation.

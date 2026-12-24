@@ -6,6 +6,14 @@ GrokBot Dock brings a shared Grok Bot inbox to your terminal and coding agents. 
 
 Works with **Codex**, **Claude Code**, **Grok Build** (formerly Cursor), **Antigravity**, **Devin CLI**, **Hermes Agent**, **OpenClaw** and any MCP client.
 
+**Run it from npm. You do not need to download or clone this repository.**
+
+```sh
+npx grokbot-dock init
+```
+
+`npx` runs the published release, from any folder, with no checkout to keep. To update later: `npm install -g grokbot-dock@latest`. Clone the repository only if you are developing GrokBot Dock.
+
 [Quick start with npm](#quick-start-with-npm) · [How it works](#how-it-works) · [Manual setup](#setup) · [Conversation guide (EN / PT-BR)](docs/setup-pt-BR.md)
 
 ![Illustration: send a request, wait for the final reply, read it](docs/assets/demo.svg)
@@ -13,6 +21,8 @@ Works with **Codex**, **Claude Code**, **Grok Build** (formerly Cursor), **Antig
 It uses only the documented [routine webhook](https://docs.grok.com/grok-bot/routine-triggers) and your private Drive. It never reads the Grok Bot app's session tokens, drives its window or calls private APIs.
 
 ## Quick start with npm
+
+This is the recommended way to start. npm gives you the published release without downloading the repository.
 
 Needs Node.js 20+, Python 3.11+ and a [Grok Bot routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers).
 
