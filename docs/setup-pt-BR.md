@@ -25,7 +25,7 @@ Report results and blockers.
 | --- | --- |
 | Google Drive | Create or reuse a private `!Grok Bot` folder with two direct subfolders, `uploads` and `outbox`. |
 | Grok Bot routine | Enable the webhook, give the bot access to read uploads and write replies, merge the [instruction block](automation-instruction.md) into the existing rules and save. |
-| Credentials | Set `GROKBOT_WEBHOOK_URL` and `GROKBOT_WEBHOOK_KEY` privately using the [masked prompts](../README.md#credentials). Enter the token without the Bearer prefix. |
+| Credentials | Run `grokbot-bridge setup` in your own terminal, or set `GROKBOT_WEBHOOK_URL` and `GROKBOT_WEBHOOK_KEY` privately using the [masked prompts](../README.md#credentials). Enter the token without the Bearer prefix. |
 | Each client | Connect the correct Drive account or ask your agent to configure [local sync](../README.md#how-replies-work) for reading. Attachments require a connector that can upload and return a private link. |
 
 Windows user variables persist across sessions. The terminal examples in the README apply only to that session and processes started from it. Keep the checkout in place.
@@ -81,6 +81,27 @@ Use qualquer cliente compatível. Tenha uma [rotina do Grok Bot com gatilho de w
 
 Todos usam a mesma skill. Para Hermes ou OpenClaw, indique o perfil. Em máquina compartilhada, peça “Mostre a pasta de destino e quem terá acesso antes de instalar.” Veja [como adicionar outro cliente](../README.md#add-a-client).
 
+## Instalação rápida pelo npm
+
+Requer Node.js 20+, Python 3.11+ e uma rotina do Grok Bot com webhook.
+
+```sh
+npm install -g grokbot-bridge
+grokbot-bridge setup
+grokbot-bridge setup --drive "/caminho/absoluto/!Grok Bot"
+grokbot-bridge doctor
+```
+
+Rode o `setup` você mesmo no terminal: a URL e a chave são digitadas sem aparecer na tela e vão para o cofre do sistema. O passo com `--drive` só vale para pasta do Drive sincronizada. Depois, incorpore o [bloco de instruções](automation-instruction.md) à rotina.
+
+```sh
+grokbot-bridge send --source claude-code -- "Liste os três maiores riscos deste plano: ..."
+grokbot-bridge wait <ID> --source claude-code
+grokbot-bridge read <ID> --source claude-code
+```
+
+`wait` termina com 0 (resposta final), 2 (ainda pendente), 3 (o bot fez uma pergunta) ou 4 (conflito ou erro). Para continuar um pedido, use `send --reply-to <ID>`. Se preferir instalar conversando com o agente, siga os passos abaixo.
+
 ## 1. Cole esta mensagem no agente
 
 ```text
@@ -98,7 +119,7 @@ pasta. Relate resultados e bloqueios.
 | --- | --- |
 | Google Drive | Na conta escolhida, crie ou reutilize a pasta privada `!Grok Bot` com as subpastas `uploads` e `outbox`. |
 | Rotina do Grok Bot | Habilite o webhook, permita que o bot leia anexos e grave respostas e incorpore o [bloco de instruções](automation-instruction.md) às regras existentes. Salve a automação. |
-| Credenciais | Configure `GROKBOT_WEBHOOK_URL` e `GROKBOT_WEBHOOK_KEY` em privado. Use só o token, sem o prefixo Bearer. Veja os [comandos com entrada oculta](../README.md#credentials). |
+| Credenciais | Rode `grokbot-bridge setup` no seu terminal, ou configure `GROKBOT_WEBHOOK_URL` e `GROKBOT_WEBHOOK_KEY` em privado. Use só o token, sem o prefixo Bearer. Veja os [comandos com entrada oculta](../README.md#credentials). |
 | Cada cliente | Conecte a conta correta do Drive em cada cliente. Para receber por uma pasta sincronizada, peça ao agente que configure o [drive.json privado](../README.md#how-replies-work). Para enviar anexos, o conector precisa conseguir fazer upload e devolver um link privado. |
 
 No Windows, as variáveis do usuário funcionam entre sessões. Os exemplos de terminal do README valem apenas para aquela sessão e os processos iniciados nela. Mantenha o repositório no local da instalação.

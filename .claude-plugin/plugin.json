@@ -1,7 +1,7 @@
 {
   "name": "grokbot-bridge",
   "description": "Delegate work to Grok Bot and read replies and tasks in Google Drive.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "author": {
     "name": "Lucio Amorim",
     "url": "https://github.com/lucioamor"

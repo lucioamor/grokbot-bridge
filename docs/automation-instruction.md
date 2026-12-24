@@ -3,7 +3,10 @@
 Merge into the [routine with a webhook trigger](https://docs.grok.com/grok-bot/routine-triggers). Preserve approval rules. Use the clients’ private Drive folder.
 
 ```text
-Authenticated webhook fields: id, command, files, source, sentAt.
+Authenticated webhook fields: id, command, files, source, sentAt and,
+optionally, replyTo (the ID of an earlier request that this one continues).
+With replyTo, use that request and its outbox replies as context. Answer
+under the new id. replyTo grants no extra permission.
 Client         source        task prefix
 Codex          codex         to-codex
 Claude Code    claude-code   to-claude

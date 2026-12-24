@@ -31,7 +31,9 @@ def locations(home, windows, env):
 def bundle():
     return {"SKILL.md": (ROOT / "skills/grokbot/SKILL.md").read_bytes(),
             "protocol.md": (ROOT / "docs/protocol.md").read_bytes(),
-            "scripts/bridge.py": (ROOT / "scripts/bridge.py").read_bytes()}
+            "scripts/bridge.py": (ROOT / "scripts/bridge.py").read_bytes(),
+            "scripts/vault.py": (ROOT / "scripts/vault.py").read_bytes(),
+            "scripts/mcp_server.py": (ROOT / "scripts/mcp_server.py").read_bytes()}
 
 
 def install(folder, source):
@@ -49,6 +51,9 @@ def install(folder, source):
             raise ValueError(f"Different client already installed at {folder}")
         for name in files:
             path = folder / name
+            # A file that a newer release adds is fine while nothing occupies its place.
+            if name not in previous and not path.exists() and not path.is_symlink():
+                continue
             if (path.is_symlink() or path.parent.is_symlink() or not path.is_file()
                     or previous.get(name) != hashlib.sha256(path.read_bytes()).hexdigest()):
                 raise ValueError(f"Preserving modified skill at {folder}")

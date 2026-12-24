@@ -1,24 +1,31 @@
 {
   "name": "grokbot-bridge",
-  "version": "0.5.0",
-  "description": "Delegate work to Grok Bot and retrieve replies across local coding agents.",
+  "version": "0.6.0",
+  "description": "A shared Grok Bot inbox for all your coding agents: send from one, wait and read in any.",
   "license": "Apache-2.0",
   "author": "Lucio Amorim",
+  "homepage": "https://github.com/lucioamor/grokbot-bridge#readme",
+  "bugs": "https://github.com/lucioamor/grokbot-bridge/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucioamor/grokbot-bridge.git"
   },
+  "keywords": ["grok-bot", "grok", "claude-code", "codex", "mcp", "agent-to-agent", "webhook", "cli"],
   "bin": {
     "grokbot-bridge": "bin/grokbot-bridge.mjs"
   },
   "engines": { "node": ">=20" },
+  "publishConfig": { "access": "public" },
   "files": [
     "bin/grokbot-bridge.mjs",
     "scripts/bridge.py",
     "scripts/install_skills.py",
+    "scripts/mcp_server.py",
+    "scripts/vault.py",
     "skills/grokbot/SKILL.md",
     "docs/*.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "node --test tests/package.test.mjs"

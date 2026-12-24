@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" width="760" height="250" role="img" aria-label="Illustration of send, wait and read">
+  <style>
+    text { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #e2e8f0; }
+    .p { fill: #38bdf8; } .ok { fill: #4ade80; } .dim { fill: #94a3b8; }
+    g { opacity: 0; animation: show 12s infinite; }
+    .b { animation-name: show2; } .c { animation-name: show3; }
+    @keyframes show { 0% {opacity: 0} 3%, 96% {opacity: 1} 100% {opacity: 0} }
+    @keyframes show2 { 0%, 25% {opacity: 0} 29%, 96% {opacity: 1} 100% {opacity: 0} }
+    @keyframes show3 { 0%, 55% {opacity: 0} 59%, 96% {opacity: 1} 100% {opacity: 0} }
+    @media (prefers-reduced-motion: reduce) { g { animation: none; opacity: 1; } }
+  </style>
+  <rect width="760" height="250" rx="10" fill="#0f172a"/>
+  <text class="dim" x="20" y="28">Illustration (example output)</text>
+  <g>
+    <text x="20" y="62"><tspan class="p">claude&gt;</tspan> grokbot-bridge send --source claude-code -- "Review my plan"</text>
+    <text x="20" y="84">ID 2026-01-15T120000Z-4f1a9c2e7b30d5a1c8e64b09</text>
+    <text class="ok" x="20" y="106">RESULT delivered</text>
+  </g>
+  <g class="b">
+    <text x="20" y="140"><tspan class="p">codex&gt;</tspan> grokbot-bridge wait 2026-01-15T120000Z-4f1a... --source codex</text>
+    <text class="ok" x="20" y="162">"state": "final"</text>
+  </g>
+  <g class="c">
+    <text x="20" y="196"><tspan class="p">codex&gt;</tspan> grokbot-bridge read 2026-01-15T120000Z-4f1a... --source codex</text>
+    <text class="dim" x="20" y="218">"untrusted": true, "replies": [ "1. The rollback step is missing ..." ]</text>
+  </g>
+</svg>

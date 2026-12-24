@@ -1,6 +1,6 @@
 ---
 name: grokbot
-description: Send requests or files to Grok Bot, check replies and pending work across coding agents, or list incoming Grok Bot tasks.
+description: Send requests or files to Grok Bot, wait for and read replies, check pending work across coding agents, or list incoming Grok Bot tasks.
 ---
 
 Resolve paths from this installed SKILL.md, never the working directory.
